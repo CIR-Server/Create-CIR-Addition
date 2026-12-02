@@ -26,6 +26,14 @@ public class CirMixinPlugin implements IMixinConfigPlugin {
 
     @Override
     public boolean shouldApplyMixin(String targetClassName, String mixinClassName) {
+        if (mixinClassName.endsWith(".MixinStockBridgeBlockEntity") || mixinClassName.endsWith(".MixinStockBridgeStorage")) {
+            String version = modVersion("createstockbridge");
+            boolean enabled = CompatibilityPatches.enableStockBridge(version,
+                modVersion("create") != null, modVersion("ae2") != null);
+            LOGGER.info("Create CIR Addition: Stock Bridge version = {}, inventory snapshot optimization {}",
+                version, enabled ? "enabled (server worlds only)" : "skipped (requires Stock Bridge 0.2.0, Create and AE2)");
+            return enabled;
+        }
         if ((mixinClassName.endsWith(".MixinExecutingAffix") || mixinClassName.endsWith(".MixinBossFinalDamage"))) {
             boolean present = modVersion("apotheosis") != null;
             LOGGER.info("Create CIR Addition: Boss Guard {} (requires Apotheosis)", present ? "enabled" : "skipped");

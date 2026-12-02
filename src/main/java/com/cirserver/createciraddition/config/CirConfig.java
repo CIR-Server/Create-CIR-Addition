@@ -22,6 +22,10 @@ public class CirConfig {
    private static final Builder BUILDER = new Builder();
    public static final BooleanValue NETWORK_ENABLED = BUILDER.comment("Enable network optimization module").define("network", true);
    public static final BooleanValue CREATE_ENABLED = BUILDER.comment("Enable Create mod optimization module").define("create", true);
+   public static final BooleanValue STOCK_BRIDGE_OPTIMIZATION = BUILDER.comment(
+      "Optimize Create Stock Bridge 0.2.0 inventory snapshots and skip unchanged poll remounts.",
+      "Server worlds only. Requires Create and AE2. Keeps the upstream 20-tick refresh and reservation behavior."
+   ).define("stockBridgeOptimization", true);
    public static final IntValue COMPRESSION_THRESHOLD = BUILDER.comment("Minimum packet size (bytes) to compress").defineInRange("threshold", 1024, 256, 65536);
    public static final IntValue ZSTD_THRESHOLD = BUILDER.comment("Minimum packet size (bytes) to use Zstd instead of LZ4")
       .defineInRange("zstdThreshold", 51200, 10240, 262144);

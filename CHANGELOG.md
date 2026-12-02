@@ -1,5 +1,20 @@
 # Changelog
 
+## 3.5.0fix — Create Stock Bridge inventory snapshots
+
+- Stock Bridge **0.2.0** + Create + AE2 only: cache remote item keys per bridge, invalidate after real reservation erasure, and skip the poll's remount when contents are unchanged. Upstream 20-tick inventory polling, request handling, priority and online-state remounts remain intact.
+- **Server-side fix; clients already on 3.5.0 do not need this update.** Mod version is 3.5.0fix; the declared wire protocol remains **3.5.0**, with unchanged payload/codec classes. Existing CIR client requirements still apply; the whole mod has not become optional on clients.
+- `stockBridgeOptimization = true` in `config/create_cir_addition.toml`; also follows the existing `create` module switch. Other Stock Bridge versions or missing dependencies skip both mixins before target resolution.
+- Compilation and offline cache, bytecode, protocol, and Boss Guard checks passed. The maintainer also verified the fix in-game.
+
+### 中文
+
+- 仅对 **Create Stock Bridge 0.2.0 + Create + AE2** 启用：按桥接器缓存远程物品键；实际预约扣减后失效；轮询结果未变时跳过重新挂载。保留上游 20 tick 轮询、请求处理、优先级与在线状态变更的原生重新挂载。
+- **本修复仅服务端需要更新，已有 3.5.0 客户端无需更新。** 模组版本为 3.5.0fix，网络协议仍为 **3.5.0**，既有网络载荷／编解码不变。原 CIR 模组的客户端安装要求仍适用，不能据此移除整个客户端 CIR 模组。
+- 开关：`config/create_cir_addition.toml` 中 `stockBridgeOptimization = true`，同时遵循 `create` 模块开关；缺少依赖或其他 Stock Bridge 版本在加载目标类前跳过。
+- 编译及离线缓存、字节码、协议和 Boss Guard 回归通过，维护者也已完成游戏内验证。
+
+
 本项目遵循 [语义化版本](https://semver.org/lang/zh-CN/)。
 
 从 3.4.7fix 起，每条变更中英并列（英文用缩进跟在中文条目下面）。

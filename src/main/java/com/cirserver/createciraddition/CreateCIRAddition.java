@@ -34,7 +34,9 @@ import org.apache.logging.log4j.Logger;
 @Mod("create_cir_addition")
 public class CreateCIRAddition {
    public static final String MOD_ID = "create_cir_addition";
-   public static final String VERSION = "3.5.0";
+   public static final String VERSION = "3.5.0fix";
+   // This server-only optimization adds no packets or schema changes.
+   public static final String NETWORK_VERSION = "3.5.0";
    public static final Logger LOGGER = LogManager.getLogger();
 
    public CreateCIRAddition(IEventBus modEventBus, ModContainer modContainer) {
@@ -60,7 +62,7 @@ public class CreateCIRAddition {
       if (!ModuleManager.isEnabled("network")) {
          LOGGER.info("Create CIR Addition: Network module disabled, skipping payload registration.");
       } else {
-         PayloadRegistrar registrar = event.registrar("create_cir_addition").versioned(VERSION);
+         PayloadRegistrar registrar = event.registrar("create_cir_addition").versioned(NETWORK_VERSION);
          registrar.playBidirectional(CompressedPayload.TYPE, CompressedPayload.STREAM_CODEC, ClientNetworkHandler::handle);
 
          // 兑换码：客户端提交、服务端回执。回执的处理器放在 lambda 里，

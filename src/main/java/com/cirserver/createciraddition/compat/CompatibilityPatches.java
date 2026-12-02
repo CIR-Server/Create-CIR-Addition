@@ -21,6 +21,10 @@ public final class CompatibilityPatches {
         return throughputPresent && ae2Present;
     }
 
+    public static boolean enableStockBridge(String stockBridgeVersion, boolean createPresent, boolean ae2Present) {
+        return "0.2.0".equals(stockBridgeVersion) && createPresent && ae2Present;
+    }
+
     public static boolean enablePressingFix(String createVersion) {
         return "6.0.10".equals(createVersion);
     }

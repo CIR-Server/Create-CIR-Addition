@@ -21,7 +21,9 @@
         "MixinCeiGemCutting",
         "MixinPerfectItemName",
         "MixinExecutingAffix",
-        "MixinBossFinalDamage"
+        "MixinBossFinalDamage",
+        "MixinStockBridgeBlockEntity",
+        "MixinStockBridgeStorage"
     ],
     "client": [
         "MixinRollingGateWindow"
