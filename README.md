@@ -17,6 +17,9 @@ Tap to watch introduction video in **English**: https://youtu.be/kJ3f6Zn2YAQ
 
 支持简体中文、繁体中文与英文 / Available in Simplified Chinese, Traditional Chinese and English.
 
+Boss Guard will be moved to new mod in 3.6.x versions.
+BOSS血量保护模块将在3.6.x版本被移动至新模组
+
 ---
 
 # 中文
