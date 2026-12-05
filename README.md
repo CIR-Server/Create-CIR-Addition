@@ -26,6 +26,8 @@ BOSS血量保护模块将在3.6.x版本被移动至新模组
 
 Create CIR Addition 最初为 CIR 服务器开发。功能分为机械动力优化、机械动力修复、新增功能与模组联动四部分。Create 是必需前置；联机时客户端和服务端都需要安装本模组。AE2、Apotheosis 等只在安装后启用对应功能。
 
+> **兼容性变更（3.5.1 起）：** 不再支持 Rolling Gate。NeoForge Carpet 成为服务端必需前置，客户端可选安装：[NeoForge Carpet](https://github.com/CIR-Server/NeoForge-Carpet)。
+
 [机械动力优化](#机械动力优化) · [机械动力修复](#机械动力修复) · [新增功能](#新增功能) · [模组联动](#模组联动) · [注册指令](#注册指令) · [配置文件](#配置文件) · [前置与安装](#前置与安装)
 
 ## 机械动力优化
@@ -241,7 +243,6 @@ AE2 自带两个能给 ME 网络发电的方块。本模组提供运行时调节
 | 修复 | 自动启用条件 | 作用范围 |
 |---|---|---|
 | ME 吞吐量检测任务（ThroughputQuest）旧访问器异常 | 同时安装 `throughput_quest` 与 `ae2` | 修复服务端检测与客户端渲染；针对 1.0.0 的旧调用验证，只替换明确匹配的访问器调用，新版没有这些调用时不替换 |
-| 卷帘门（RollingGate）加载配置时卡死 | **客户端**的 `rolling_gate` 版本严格为 **`1.1.0+build.66`** | 将窗口属性更新交给游戏主线程，避免加载线程调用窗口接口；专用服务器不加载此补丁 |
 
 ThroughputQuest 补丁用 AE2 公开 getter 替换已移除的 AdvancedAE 私有访问器调用，不需要修改第三方 JAR，也不整体替换其他版本的模组逻辑。
 
@@ -407,18 +408,19 @@ stockBridgeOptimization = true
 | Minecraft | **必需** | 1.21.1 |
 | NeoForge | **必需** | 21.1+ |
 | Create | **必需** | 6.0.0 – 6.x |
+| NeoForge Carpet | **服务端必需**，客户端可选 | 1.0.0+ |
 | AE2 | 可选 | 19+（不装则量子环限制和发电机调节都跳过） |
 | Apotheosis | 可选 | BOSS 保护及相关宝石联动所需 |
 | Create Enchantment Industry / KubeJS | 可选 | 分别用于宝石切割限制 / 彩虹名称 |
-| ThroughputQuest / RollingGate | 可选 | 仅对下述兼容范围启用修复 |
+| ThroughputQuest | 可选 | 仅对下述兼容范围启用修复 |
 
 ### 安装步骤
 
-1. 从[发行页面](https://github.com/CIR-Server/Create-CIR-Addition/releases)下载需要的版本，放入 `mods/`；联机时客户端和服务端都需要安装本模组。
+1. 从[发行页面](https://github.com/CIR-Server/Create-CIR-Addition/releases)下载需要的版本，放入 `mods/`；联机时客户端和服务端都需要安装本模组，服务端还必须安装 NeoForge Carpet，客户端安装 Carpet 为可选。
 2. 启动一次，生成主配置；安装 Apotheosis 时还会生成独立 BOSS 配置。
 3. 按需调整配置。BOSS 配置可用 `/cir bossguard reload` 重载；启动时读取的项目必须重启，不能统一用 `/reload` 代替。
 
-AE2、Apotheosis 等属于可选联动，不会因本模组变成必装项。
+AE2、Apotheosis 等属于可选联动，不会因本模组变成必装项。NeoForge Carpet 是服务端必需前置；客户端不装也能进入服务器。
 
 ## 升级与版本兼容
 
@@ -426,6 +428,7 @@ AE2、Apotheosis 等属于可选联动，不会因本模组变成必装项。
 |---|---|---|
 | 3.5.0 | `3.5.0` | 客户端与服务端都需要 CIR Addition 3.5.0；不接受 3.4.x 或其他协议 |
 | 3.5.0fix | `3.5.0` | 沿用原有数据包与编解码，服务端可接受已有 3.5.0 客户端；不接受 3.4.x |
+| 3.5.1 | `3.5.0` | 客户端与服务端都需要 CIR Addition；服务端另需 NeoForge Carpet 1.0.0+ |
 
 3.5.0fix 只增加库存桥接修复，并没有把整个模组改成“客户端可选”。由 3.4.x 升级到 3.5.0 协议时仍需同时升级客户端和服务端。
 
@@ -465,6 +468,8 @@ README 按功能组织，逐版本的改动集中在 [CHANGELOG.md](CHANGELOG.md
 # English
 
 Create CIR Addition was originally developed for the CIR server. Features are grouped into Create optimization, Create fixes, new features and mod integrations. Create is required, and multiplayer needs CIR Addition on both client and server. AE2, Apotheosis and other integrations activate only when their required mods are installed.
+
+> **Compatibility change (from 3.5.1):** Rolling Gate is no longer supported. NeoForge Carpet is now required on the server and optional on the client: [NeoForge Carpet](https://github.com/CIR-Server/NeoForge-Carpet).
 
 [Create optimization](#create-optimization) · [Create fixes](#create-fixes) · [New features](#new-features) · [Mod integrations](#mod-integrations) · [Commands](#commands) · [Configuration](#configuration) · [Requirements and installation](#requirements-and-installation)
 
@@ -681,7 +686,6 @@ At startup, each patch checks its required mods and versions. Missing dependenci
 | Fix | Activation condition | Scope |
 |---|---|---|
 | ThroughputQuest legacy accessor failure | Both `throughput_quest` and `ae2` are installed | Repairs server detection and client rendering; validated against 1.0.0's legacy calls. Only exact accessor-call matches are rewritten; newer versions without those calls are untouched |
-| RollingGate configuration-loading hang | A **client** has `rolling_gate` version **exactly `1.1.0+build.66`** | Dispatches window attribute updates to the game thread instead of calling window APIs from the loading worker; dedicated servers do not load the patch |
 
 The ThroughputQuest patch replaces calls to AdvancedAE's removed private accessor with AE2 public getters. No third-party JAR changes are needed, and it does not replace the complete behavior of other versions.
 
@@ -847,18 +851,19 @@ File: `config/create_cir_addition/gift_codes.json`. Generated on first use; rede
 | Minecraft | **Yes** | 1.21.1 |
 | NeoForge | **Yes** | 21.1+ |
 | Create | **Yes** | 6.0.0 – 6.x |
+| NeoForge Carpet | **Required on server**, optional on client | 1.0.0+ |
 | AE2 | Optional | 19+ (quantum limiter and generator control are skipped without it) |
 | Apotheosis | Optional | Required for Boss Guard and the related gem integrations |
 | Create Enchantment Industry / KubeJS | Optional | Gem cutting / rainbow item names, respectively |
-| ThroughputQuest / RollingGate | Optional | Patches apply only within the compatibility scope above |
+| ThroughputQuest | Optional | Patches apply only within the compatibility scope above |
 
 ### Installation steps
 
-1. Download the required build from [Releases](https://github.com/CIR-Server/Create-CIR-Addition/releases) and put it in `mods/`. Multiplayer requires this mod on both the client and server.
+1. Download the required build from [Releases](https://github.com/CIR-Server/Create-CIR-Addition/releases) and put it in `mods/`. Multiplayer requires this mod on both the client and server; the server must also have NeoForge Carpet, while the client may install it optionally.
 2. Launch once to generate the main config. The separate Boss Guard config is generated when Apotheosis is installed.
 3. Adjust the settings. Use `/cir bossguard reload` for Boss Guard; startup-only settings require a restart, and `/reload` is not a substitute for every config change.
 
-AE2, Apotheosis and the other integrations remain optional dependencies.
+AE2, Apotheosis and the other integrations remain optional dependencies. NeoForge Carpet is required on the server; clients can join without it.
 
 ## Upgrading and version compatibility
 
@@ -866,6 +871,7 @@ AE2, Apotheosis and the other integrations remain optional dependencies.
 |---|---|---|
 | 3.5.0 | `3.5.0` | CIR Addition is required on both client and server; 3.4.x and other protocols are rejected |
 | 3.5.0fix | `3.5.0` | Reuses existing payloads and codecs; an updated server accepts existing 3.5.0 clients, but not 3.4.x |
+| 3.5.1 | `3.5.0` | CIR Addition is required on both client and server; the server also requires NeoForge Carpet 1.0.0+ |
 
 3.5.0fix only adds the Stock Bridge fix; it does not make the entire mod optional on clients. Moving from 3.4.x to protocol 3.5.0 still requires updating both sides.
 
