@@ -249,13 +249,15 @@ public final class ItemCleaner {
         try {
             if (count <= 0) {
                 player.sendSystemMessage(
-                    Component.translatable("cir.cleanup.none").withStyle(ChatFormatting.GREEN)
+                    com.cirserver.createciraddition.i18n.CirLanguage.chat(player, "cir.cleanup.none")
+                        .withStyle(ChatFormatting.GREEN)
                 );
                 return;
             }
-            MutableComponent msg = Component.translatable("cir.cleanup.done", count)
+            MutableComponent msg = com.cirserver.createciraddition.i18n.CirLanguage
+                .chat(player, "cir.cleanup.done", count)
                 .withStyle(ChatFormatting.GREEN);
-            msg.append(" ").append(trashBinButton());
+            msg.append(" ").append(trashBinButton(player));
             player.sendSystemMessage(msg);
         } catch (Throwable t) {
             CreateCIRAddition.LOGGER.debug("Create CIR Addition: failed to send cleanup result", t);
@@ -269,14 +271,13 @@ public final class ItemCleaner {
      */
     public static void broadcastManual(MinecraftServer server, int count) {
         try {
-            MutableComponent msg;
-            if (count > 0) {
-                msg = Component.translatable("cir.cleanup.done", count).withStyle(ChatFormatting.GREEN);
-            } else {
-                msg = Component.translatable("cir.cleanup.none").withStyle(ChatFormatting.GREEN);
-            }
-            msg.append(" ").append(trashBinButton());
             for (ServerPlayer player : server.getPlayerList().getPlayers()) {
+                String key = count > 0 ? "cir.cleanup.done" : "cir.cleanup.none";
+                MutableComponent msg = (count > 0
+                    ? com.cirserver.createciraddition.i18n.CirLanguage.chat(player, key, count)
+                    : com.cirserver.createciraddition.i18n.CirLanguage.chat(player, key))
+                    .withStyle(ChatFormatting.GREEN);
+                msg.append(" ").append(trashBinButton(player));
                 player.sendSystemMessage(msg);
             }
         } catch (Throwable t) {
@@ -287,10 +288,11 @@ public final class ItemCleaner {
     /** 自动清理（MSPT 超限触发）时的全服广播 */
     public static void broadcastAuto(MinecraftServer server, int count, String mspt) {
         try {
-            MutableComponent msg = Component.translatable("cir.cleanup.auto", mspt, count)
-                .withStyle(ChatFormatting.RED);
-            msg.append(" ").append(trashBinButton());
             for (ServerPlayer player : server.getPlayerList().getPlayers()) {
+                MutableComponent msg = com.cirserver.createciraddition.i18n.CirLanguage
+                    .chat(player, "cir.cleanup.auto", mspt, count)
+                    .withStyle(ChatFormatting.RED);
+                msg.append(" ").append(trashBinButton(player));
                 player.sendSystemMessage(msg);
             }
         } catch (Throwable t) {
@@ -299,14 +301,15 @@ public final class ItemCleaner {
     }
 
     /** 可点击的「打开垃圾桶」按钮 */
-    private static MutableComponent trashBinButton() {
-        return Component.translatable("cir.cleanup.openbin")
+    private static MutableComponent trashBinButton(ServerPlayer player) {
+        var i18n = com.cirserver.createciraddition.i18n.CirLanguage.forPlayer(player);
+        return i18n.text("cir.cleanup.openbin")
             .withStyle(
                 Style.EMPTY
                     .withClickEvent(new ClickEvent(ClickEvent.Action.RUN_COMMAND, "/cir trashBin"))
                     .withHoverEvent(new HoverEvent(
                         HoverEvent.Action.SHOW_TEXT,
-                        Component.translatable("cir.cleanup.openbin.hover", TrashBin.DEFAULT_DURATION_SECONDS / 60)
+                        i18n.text("cir.cleanup.openbin.hover", TrashBin.DEFAULT_DURATION_SECONDS / 60)
                     ))
                     .withColor(ChatFormatting.GREEN)
             );

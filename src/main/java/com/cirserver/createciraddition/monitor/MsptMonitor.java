@@ -171,12 +171,11 @@ public class MsptMonitor {
     private static void broadcast(MinecraftServer server, int level, float mspt) {
         try {
             String value = String.format("%.1f", mspt);
-            Component message = Component
-                .translatable("cir.mspt.warn." + level, value)
-                .withStyle(colorOf(level));
-
             for (ServerPlayer player : server.getPlayerList().getPlayers()) {
-                player.sendSystemMessage(message);
+                player.sendSystemMessage(
+                    com.cirserver.createciraddition.i18n.CirLanguage
+                        .chat(player, "cir.mspt.warn." + level, value)
+                        .withStyle(colorOf(level)));
             }
         } catch (Throwable t) {
             CreateCIRAddition.LOGGER.debug("Create CIR Addition: MSPT broadcast failed", t);

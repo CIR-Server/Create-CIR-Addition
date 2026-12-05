@@ -97,5 +97,6 @@
     "event.cir.execution_affix_stripped": "Player %s failed to force-execute BOSS %s — their execution affix has been erased by the boss!!",
     "command.cir.boss_guard.reloaded": "Boss Guard reloaded: %s protected entity types.",
     "command.cir.boss_guard.reload_failed": "Boss Guard config is invalid; the previous policy remains active. Check the server log.",
-    "event.cir.berserk.half": "Boss has entered berserk state at half health, is INVINCIBLE for %s seconds, and recovered %s HP!"
+    "event.cir.berserk.half": "Boss has entered berserk state at half health, is INVINCIBLE for %s seconds, and recovered %s HP!",
+    "cir.carpet.detected": "[CIR Addition] NeoForge Carpet detected. Create info commands and rule settings are available."
 }

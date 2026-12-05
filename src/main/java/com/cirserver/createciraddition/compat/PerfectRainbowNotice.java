@@ -37,11 +37,13 @@ public final class PerfectRainbowNotice {
          return;
       }
       Player player = event.getEntity();
-      if (player == null) {
+      if (!(player instanceof net.minecraft.server.level.ServerPlayer serverPlayer)) {
          return;
       }
-      player.sendSystemMessage(
-         Component.translatable("cir.perfect_rainbow.unconfigured").withStyle(ChatFormatting.YELLOW)
+      serverPlayer.sendSystemMessage(
+         com.cirserver.createciraddition.i18n.CirLanguage
+            .chat(serverPlayer, "cir.perfect_rainbow.unconfigured")
+            .withStyle(ChatFormatting.YELLOW)
       );
    }
 }

@@ -161,8 +161,10 @@ public final class BossCombatHandler {
         double heal = BossCombatRules.healAmount(state(entity).initialMaxHealth, global);
         entity.setHealth((float)Math.min(entity.getMaxHealth(), before + heal));
         if (event.getSource().getEntity() instanceof ServerPlayer player) {
-            player.displayClientMessage(Component.translatable("event.cir.berserk.half", seconds(global.berserkDurationMs),
-                String.format(java.util.Locale.ROOT, "%.1f", entity.getHealth() - before)).withStyle(ChatFormatting.RED), true);
+            player.displayClientMessage(com.cirserver.createciraddition.i18n.CirLanguage
+                .chat(player, "event.cir.berserk.half", seconds(global.berserkDurationMs),
+                    String.format(java.util.Locale.ROOT, "%.1f", entity.getHealth() - before))
+                .withStyle(ChatFormatting.RED), true);
         }
     }
 
@@ -184,7 +186,9 @@ public final class BossCombatHandler {
             attack.addTransientModifier(new AttributeModifier(ATTACK_BONUS, config.berserkAttackBonus, AttributeModifier.Operation.ADD_VALUE));
         }
         if (!half && source.getEntity() instanceof ServerPlayer player) {
-            player.displayClientMessage(Component.translatable("event.cir.berserk", seconds(config.berserkDurationMs)).withStyle(ChatFormatting.RED), true);
+            player.displayClientMessage(com.cirserver.createciraddition.i18n.CirLanguage
+                .chat(player, "event.cir.berserk", seconds(config.berserkDurationMs))
+                .withStyle(ChatFormatting.RED), true);
         }
     }
 
@@ -239,11 +243,14 @@ public final class BossCombatHandler {
         event.getDispatcher().register(Commands.literal("cir").then(Commands.literal("bossguard")
             .requires(source -> source.hasPermission(2)).then(Commands.literal("reload").executes(context -> {
                 if (!BossGuardConfig.reload()) {
-                    context.getSource().sendFailure(Component.translatable("command.cir.boss_guard.reload_failed"));
+                    context.getSource().sendFailure(com.cirserver.createciraddition.i18n.CirLanguage
+                        .chat(context.getSource(), "command.cir.boss_guard.reload_failed"));
                     return 0;
                 }
                 clearAll();
-                context.getSource().sendSuccess(() -> Component.translatable("command.cir.boss_guard.reloaded", BossGuardConfig.current().bosses().size()), true);
+                context.getSource().sendSuccess(() -> com.cirserver.createciraddition.i18n.CirLanguage
+                    .chat(context.getSource(), "command.cir.boss_guard.reloaded",
+                        BossGuardConfig.current().bosses().size()), true);
                 return 1;
             }))));
     }

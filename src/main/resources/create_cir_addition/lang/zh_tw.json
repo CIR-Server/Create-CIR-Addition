@@ -1,0 +1,10 @@
+{
+  "language.name": "繁體中文",
+  "language.auto": "跟隨客戶端",
+
+  "language.menu.following": "語言：%s（跟隨客戶端）",
+  "language.menu.selected": "語言：%s",
+  "language.menu.hint": "點擊下方語言切換，或用 /cir language <代碼>",
+  "language.unsupported": "不支援的語言：%s",
+  "language.console": "當前語言：%s"
+}

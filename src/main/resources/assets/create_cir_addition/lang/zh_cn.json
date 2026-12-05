@@ -97,5 +97,6 @@
     "event.cir.execution_affix_stripped": "玩家 %s 因为强行处决BOSS %s 失利，其处决词条被BOSS抹除！！",
     "command.cir.boss_guard.reloaded": "Boss保护配置已重载：%s种受保护实体。",
     "command.cir.boss_guard.reload_failed": "Boss保护配置无效，仍保留原配置，请检查服务端日志。",
-    "event.cir.berserk.half": "boss在半血时进入狂暴状态，%s秒内免疫一切伤害，并恢复了 %s 点生命值！"
+    "event.cir.berserk.half": "boss在半血时进入狂暴状态，%s秒内免疫一切伤害，并恢复了 %s 点生命值！",
+    "cir.carpet.detected": "[CIR Addition]检测到NeoForge Carpet已安装，可以使用机械动力信息查询与规则设定"
 }

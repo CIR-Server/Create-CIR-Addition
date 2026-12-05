@@ -324,13 +324,12 @@ public final class QuantumGuard {
 
     /** 给附近玩家发提示（超限：黄色加粗） */
     private static void notifyNearbyPlayers(ServerLevel level, BlockPos center) {
-        Component msg = Component.translatable(
-            "cir.quantum.too_many", center.getX(), center.getY(), center.getZ()
-        ).withStyle(ChatFormatting.YELLOW, ChatFormatting.BOLD);
         try {
             for (ServerPlayer p : level.players()) {
                 if (p.distanceToSqr(center.getX() + 0.5, center.getY() + 0.5, center.getZ() + 0.5) <= 64.0 * 64.0) {
-                    p.sendSystemMessage(msg);
+                    p.sendSystemMessage(com.cirserver.createciraddition.i18n.CirLanguage
+                        .chat(p, "cir.quantum.too_many", center.getX(), center.getY(), center.getZ())
+                        .withStyle(ChatFormatting.YELLOW, ChatFormatting.BOLD));
                 }
             }
         } catch (Throwable t) {
@@ -356,42 +355,46 @@ public final class QuantumGuard {
             BlockPos home = homeData.getHome();
             boolean hasHome = homeData.isInitialized() && home != null;
 
-            // 标题（青色加粗）
-            MutableComponent msg = Component.translatable("cir.quantum.online.title")
-                .withStyle(ChatFormatting.AQUA, ChatFormatting.BOLD);
-
-            // 基地信息（白色，不加粗）
-            if (hasHome) {
-                msg.append("\n").append(Component.translatable(
-                    "cir.quantum.online.base",
-                    home.getX(), home.getY(), home.getZ(), homeRadius
-                ).withStyle(ChatFormatting.WHITE));
-            }
-
-            // 规则（浅绿，不加粗；括号里的当前数量是黄色）
-            // 某个半径的限制关掉（limit <= 0）时不显示那个括号，否则会出现「最多 0 座（当前已有 1 座）」
-            MutableComponent rule;
-            if (overworld) {
-                rule = Component.translatable(
-                    "cir.quantum.online.rule.overworld",
-                    radiusNear, limitNear, limitNear > 0 ? currentTag(countNear) : Component.empty(),
-                    radiusFar, limitFar, limitFar > 0 ? currentTag(countFar) : Component.empty()
-                );
-            } else {
-                rule = Component.translatable(
-                    "cir.quantum.online.rule.other",
-                    otherLimit, otherLimit > 0 ? currentTag(countOther) : Component.empty()
-                );
-            }
-            msg.append("\n").append(Component.translatable("cir.quantum.online.rulehead")
-                .withStyle(ChatFormatting.GREEN, ChatFormatting.BOLD))
-               .append(Component.literal(" ").withStyle(ChatFormatting.GREEN))
-               .append(rule.withStyle(ChatFormatting.GREEN));
-
+            // 标题、基地信息、规则：都要按收件人的语言分别渲染
             for (ServerPlayer p : level.players()) {
-                if (p.distanceToSqr(center.getX() + 0.5, center.getY() + 0.5, center.getZ() + 0.5) <= 64.0 * 64.0) {
-                    p.sendSystemMessage(msg);
+                if (p.distanceToSqr(center.getX() + 0.5, center.getY() + 0.5, center.getZ() + 0.5) > 64.0 * 64.0) {
+                    continue;
                 }
+                var i18n = com.cirserver.createciraddition.i18n.CirLanguage.forPlayer(p);
+
+                // 标题（青色加粗）
+                MutableComponent msg = i18n.text("cir.quantum.online.title")
+                    .withStyle(ChatFormatting.AQUA, ChatFormatting.BOLD);
+
+                // 基地信息（白色，不加粗）
+                if (hasHome) {
+                    msg.append("\n").append(i18n.text(
+                        "cir.quantum.online.base",
+                        home.getX(), home.getY(), home.getZ(), homeRadius
+                    ).withStyle(ChatFormatting.WHITE));
+                }
+
+                // 规则（浅绿，不加粗；括号里的当前数量是黄色）
+                // 某个半径的限制关掉（limit <= 0）时不显示那个括号，否则会出现「最多 0 座（当前已有 1 座）」
+                MutableComponent rule;
+                if (overworld) {
+                    rule = i18n.text(
+                        "cir.quantum.online.rule.overworld",
+                        radiusNear, limitNear, limitNear > 0 ? currentTag(countNear, i18n) : Component.empty(),
+                        radiusFar, limitFar, limitFar > 0 ? currentTag(countFar, i18n) : Component.empty()
+                    );
+                } else {
+                    rule = i18n.text(
+                        "cir.quantum.online.rule.other",
+                        otherLimit, otherLimit > 0 ? currentTag(countOther, i18n) : Component.empty()
+                    );
+                }
+                msg.append("\n").append(i18n.text("cir.quantum.online.rulehead")
+                    .withStyle(ChatFormatting.GREEN, ChatFormatting.BOLD))
+                   .append(Component.literal(" ").withStyle(ChatFormatting.GREEN))
+                   .append(rule.withStyle(ChatFormatting.GREEN));
+
+                p.sendSystemMessage(msg);
             }
         } catch (Throwable t) {
             CreateCIRAddition.LOGGER.debug("Create CIR Addition: Failed to send placement notice", t);
@@ -399,8 +402,8 @@ public final class QuantumGuard {
     }
 
     /** 黄色的「（当前已有 N 座）」片段 */
-    private static Component currentTag(int count) {
-        return Component.translatable("cir.quantum.online.current", count)
+    private static Component currentTag(int count, com.cirserver.createciraddition.i18n.CirLanguage language) {
+        return language.text("cir.quantum.online.current", count)
             .withStyle(ChatFormatting.YELLOW);
     }
 
@@ -450,7 +453,8 @@ public final class QuantumGuard {
     }
 
     /** 生成全局统计：主世界多少座、其中基地内/基地外各多少、其他维度各多少。 */
-    public static Component buildScanReport(net.minecraft.server.MinecraftServer server, ServerLevel scannedLevel) {
+    public static Component buildScanReport(net.minecraft.server.MinecraftServer server, ServerLevel scannedLevel,
+                                            com.cirserver.createciraddition.i18n.CirLanguage language) {
         try {
             ServerLevel overworld = server.overworld();
             QuantumBridgeData owData = QuantumBridgeData.get(overworld);
@@ -483,18 +487,18 @@ public final class QuantumGuard {
                 detail.append(lv.dimension().location().getPath()).append(" x").append(n);
             }
 
-            MutableComponent msg = Component.translatable(
+            MutableComponent msg = language.text(
                 "cir.quantum.scan.main", owTotal, inBase, outside
             );
             if (otherTotal > 0) {
-                msg.append(" ").append(Component.translatable(
+                msg.append(" ").append(language.text(
                     "cir.quantum.scan.others", otherTotal, detail.toString()
                 ));
             }
             return msg;
         } catch (Throwable t) {
             CreateCIRAddition.LOGGER.warn("Create CIR Addition: failed to build ring scan report", t);
-            return Component.translatable("cir.quantum.scan.failed");
+            return language.text("cir.quantum.scan.failed");
         }
     }
 }

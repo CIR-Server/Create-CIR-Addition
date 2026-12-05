@@ -70,21 +70,22 @@ public class HomeEvents {
 
     /** 强制清扫结束提示：红色加粗，全服广播 */
     private static void broadcastForceClearDone(MinecraftServer server) {
-        MutableComponent message = Component.translatable("cir.forceclear.done")
-            .withStyle(ChatFormatting.RED, ChatFormatting.BOLD);
         for (ServerPlayer player : server.getPlayerList().getPlayers()) {
-            player.sendSystemMessage(message);
+            player.sendSystemMessage(com.cirserver.createciraddition.i18n.CirLanguage
+                .chat(player, "cir.forceclear.done")
+                .withStyle(ChatFormatting.RED, ChatFormatting.BOLD));
         }
     }
 
     private static void broadcastForceClear(MinecraftServer server, int seconds) {
-        MutableComponent message = Component.translatable("cir.forceclear.before")
-            .withStyle(ChatFormatting.YELLOW, ChatFormatting.BOLD)
-            .append(Component.literal(String.valueOf(seconds)).withStyle(ChatFormatting.YELLOW, ChatFormatting.BOLD))
-            .append(Component.translatable("cir.forceclear.after").withStyle(ChatFormatting.YELLOW, ChatFormatting.BOLD))
-            .append(Component.translatable("cir.forceclear.warn").withStyle(ChatFormatting.RED, ChatFormatting.BOLD))
-            .append(Component.translatable("cir.forceclear.end").withStyle(ChatFormatting.YELLOW, ChatFormatting.BOLD));
         for (ServerPlayer player : server.getPlayerList().getPlayers()) {
+            var i18n = com.cirserver.createciraddition.i18n.CirLanguage.forPlayer(player);
+            MutableComponent message = i18n.text("cir.forceclear.before")
+                .withStyle(ChatFormatting.YELLOW, ChatFormatting.BOLD)
+                .append(Component.literal(String.valueOf(seconds)).withStyle(ChatFormatting.YELLOW, ChatFormatting.BOLD))
+                .append(i18n.text("cir.forceclear.after").withStyle(ChatFormatting.YELLOW, ChatFormatting.BOLD))
+                .append(i18n.text("cir.forceclear.warn").withStyle(ChatFormatting.RED, ChatFormatting.BOLD))
+                .append(i18n.text("cir.forceclear.end").withStyle(ChatFormatting.YELLOW, ChatFormatting.BOLD));
             player.sendSystemMessage(message);
         }
     }
@@ -110,6 +111,7 @@ public class HomeEvents {
     /** 注册 /cir 命令 */
     @SubscribeEvent
     public static void onRegisterCommands(RegisterCommandsEvent event) {
+        com.cirserver.createciraddition.command.LanguageCommand.register(event.getDispatcher());
         event.getDispatcher().register(
             Commands.literal("cir")
                 // 根节点不设权限，每个子命令自己声明，这样普通玩家也能开垃圾桶
@@ -137,13 +139,15 @@ public class HomeEvents {
                         HomeData data = HomeData.get(server);
                         if (!data.isInitialized()) {
                             ctx.getSource().sendFailure(
-                                Component.translatable("cir.home.not_initialized")
+                                com.cirserver.createciraddition.i18n.CirLanguage
+                                    .chat(ctx.getSource(), "cir.home.not_initialized")
                             );
                             return 0;
                         }
                         BlockPos home = data.getHome();
                         ctx.getSource().sendSuccess(
-                            () -> Component.translatable(
+                            () -> com.cirserver.createciraddition.i18n.CirLanguage.chat(
+                                ctx.getSource(),
                                 "cir.home.current",
                                 data.getDimension() == null ? "?" : data.getDimension().toString(),
                                 home == null ? 0 : home.getX(),
@@ -168,7 +172,8 @@ public class HomeEvents {
                                 .scanLoadedBridges(level);
 
                             Component report = com.cirserver.createciraddition.quantum.QuantumGuard
-                                .buildScanReport(server, level);
+                                .buildScanReport(server, level,
+                                    com.cirserver.createciraddition.i18n.CirLanguage.forSource(source));
 
                             var player = source.getPlayer();
                             if (player != null) {
@@ -206,7 +211,8 @@ public class HomeEvents {
                     .executes(ctx -> {
                         var player = ctx.getSource().getPlayer();
                         if (player == null) {
-                            ctx.getSource().sendFailure(Component.translatable("cir.gift.no_player"));
+                            ctx.getSource().sendFailure(com.cirserver.createciraddition.i18n.CirLanguage
+                                .chat(ctx.getSource(), "cir.gift.no_player"));
                             return 0;
                         }
                         com.cirserver.createciraddition.gift.GiftManageMenu.open(player);
@@ -218,7 +224,8 @@ public class HomeEvents {
                     .executes(ctx -> {
                         var player = ctx.getSource().getPlayer();
                         if (player == null) {
-                            ctx.getSource().sendFailure(Component.translatable("cir.gift.no_player"));
+                            ctx.getSource().sendFailure(com.cirserver.createciraddition.i18n.CirLanguage
+                                .chat(ctx.getSource(), "cir.gift.no_player"));
                             return 0;
                         }
                         com.cirserver.createciraddition.gift.GiftDisclaimerMenu.open(player, com.cirserver.createciraddition.gift.GiftDisclaimerMenu.Next.REDEEM);
@@ -311,12 +318,12 @@ public class HomeEvents {
                                 var source = ctx.getSource();
 
                                 if (!com.cirserver.createciraddition.ae2.Ae2GeneratorControl.isAvailable()) {
-                                    source.sendFailure(Component.translatable("cir.ae2gen.unavailable"));
+                                    source.sendFailure(com.cirserver.createciraddition.i18n.CirLanguage.chat(source, "cir.ae2gen.unavailable"));
                                     return 0;
                                 }
                                 if (!com.cirserver.createciraddition.ae2.Ae2GeneratorControl
                                     .setCrystalGeneratorEnabled(enabled)) {
-                                    source.sendFailure(Component.translatable("cir.ae2gen.reflect_failed"));
+                                    source.sendFailure(com.cirserver.createciraddition.i18n.CirLanguage.chat(source, "cir.ae2gen.reflect_failed"));
                                     return 0;
                                 }
 
@@ -344,17 +351,17 @@ public class HomeEvents {
                                 var tier = parseVibrationTier(raw);
 
                                 if (tier == null) {
-                                    source.sendFailure(Component.translatable("cir.ae2gen.bad_tier", raw));
+                                    source.sendFailure(com.cirserver.createciraddition.i18n.CirLanguage.chat(source, "cir.ae2gen.bad_tier", raw));
                                     return 0;
                                 }
                                 if (!com.cirserver.createciraddition.ae2.Ae2GeneratorControl.isAvailable()) {
-                                    source.sendFailure(Component.translatable("cir.ae2gen.unavailable"));
+                                    source.sendFailure(com.cirserver.createciraddition.i18n.CirLanguage.chat(source, "cir.ae2gen.unavailable"));
                                     return 0;
                                 }
                                 int refreshed = com.cirserver.createciraddition.ae2.Ae2GeneratorControl
                                     .setVibrationTier(tier, source.getServer());
                                 if (refreshed < 0) {
-                                    source.sendFailure(Component.translatable("cir.ae2gen.reflect_failed"));
+                                    source.sendFailure(com.cirserver.createciraddition.i18n.CirLanguage.chat(source, "cir.ae2gen.reflect_failed"));
                                     return 0;
                                 }
 
@@ -390,7 +397,7 @@ public class HomeEvents {
     /** /cir ae2generator —— 打印两个发电方块的当前状态 */
     private static int reportAe2Generators(net.minecraft.commands.CommandSourceStack source) {
         if (!com.cirserver.createciraddition.ae2.Ae2GeneratorControl.isAvailable()) {
-            source.sendFailure(Component.translatable("cir.ae2gen.unavailable"));
+            source.sendFailure(com.cirserver.createciraddition.i18n.CirLanguage.chat(source, "cir.ae2gen.unavailable"));
             return 0;
         }
 
@@ -477,19 +484,21 @@ public class HomeEvents {
             );
 
             // 全服广播
-            Component broadcast = Component.translatable("cir.home.broadcast", x, y, z);
             for (net.minecraft.server.level.ServerPlayer player : server.getPlayerList().getPlayers()) {
-                player.sendSystemMessage(broadcast);
+                player.sendSystemMessage(com.cirserver.createciraddition.i18n.CirLanguage
+                    .chat(player, "cir.home.broadcast", x, y, z));
             }
 
             // 命令执行者的反馈（广播已经覆盖了，这里给个明确的成功回执）
             source.sendSuccess(
-                () -> Component.translatable("cir.home.set_success", x, y, z),
+                () -> com.cirserver.createciraddition.i18n.CirLanguage
+                    .chat(source, "cir.home.set_success", x, y, z),
                 false
             );
             return 1;
         } catch (Throwable t) {
-            source.sendFailure(Component.translatable("cir.home.set_failed", String.valueOf(t.getMessage())));
+            source.sendFailure(com.cirserver.createciraddition.i18n.CirLanguage
+                .chat(source, "cir.home.set_failed", String.valueOf(t.getMessage())));
             return 0;
         }
     }

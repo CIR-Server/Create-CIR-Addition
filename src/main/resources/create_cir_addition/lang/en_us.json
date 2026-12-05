@@ -1,0 +1,10 @@
+{
+  "language.name": "English",
+  "language.auto": "Follow client",
+
+  "language.menu.following": "Language: %s (following client)",
+  "language.menu.selected": "Language: %s",
+  "language.menu.hint": "Click a language below, or use /cir language <code>",
+  "language.unsupported": "Unsupported language: %s",
+  "language.console": "Current language: %s"
+}

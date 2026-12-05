@@ -18,7 +18,8 @@ public final class ExecutionBlockHandler {
 
     public static void blocked(LivingEntity attacker, LivingEntity boss) {
         if (!BossCombatHandler.isProtected(boss) || !(attacker instanceof ServerPlayer player)) return;
-        player.displayClientMessage(Component.translatable("event.cir.execution_blocked").withStyle(ChatFormatting.RED, ChatFormatting.BOLD), true);
+        player.displayClientMessage(com.cirserver.createciraddition.i18n.CirLanguage
+            .chat(player, "event.cir.execution_blocked").withStyle(ChatFormatting.RED, ChatFormatting.BOLD), true);
         String key = net.minecraft.core.registries.BuiltInRegistries.ENTITY_TYPE.getKey(boss.getType()).toString();
         CompoundTag counters = player.getPersistentData().getCompound(COUNTERS);
         int threshold = BossGuardConfig.current().global().executionBlockStripCount;
@@ -34,7 +35,11 @@ public final class ExecutionBlockHandler {
         stack.set(Apoth.Components.AFFIXES, builder.build());
         counters.remove(key);
         player.getPersistentData().put(COUNTERS, counters);
-        player.server.getPlayerList().broadcastSystemMessage(Component.translatable("event.cir.execution_affix_stripped",
-            player.getGameProfile().getName(), boss.getType().getDescription()).withStyle(ChatFormatting.YELLOW, ChatFormatting.BOLD), false);
+        for (ServerPlayer viewer : player.server.getPlayerList().getPlayers()) {
+            viewer.sendSystemMessage(com.cirserver.createciraddition.i18n.CirLanguage
+                .chat(viewer, "event.cir.execution_affix_stripped",
+                    player.getGameProfile().getName(), boss.getType().getDescription())
+                .withStyle(ChatFormatting.YELLOW, ChatFormatting.BOLD));
+        }
     }
 }

@@ -1,4 +1,4 @@
-package com.cirserver.createciraddition;
+﻿package com.cirserver.createciraddition;
 
 import com.cirserver.createciraddition.config.CirConfig;
 import com.cirserver.createciraddition.config.ModuleManager;
@@ -34,7 +34,7 @@ import org.apache.logging.log4j.Logger;
 @Mod("create_cir_addition")
 public class CreateCIRAddition {
    public static final String MOD_ID = "create_cir_addition";
-   public static final String VERSION = "3.5.0fix";
+   public static final String VERSION = "3.5.1";
    // This server-only optimization adds no packets or schema changes.
    public static final String NETWORK_VERSION = "3.5.0";
    public static final Logger LOGGER = LogManager.getLogger();
@@ -43,6 +43,9 @@ public class CreateCIRAddition {
       modContainer.registerConfig(Type.COMMON, CirConfig.SPEC, "create_cir_addition.toml");
       modEventBus.addListener(this::setup);
       modEventBus.addListener(this::registerPayloads);
+      com.cirserver.createciraddition.i18n.CirLanguage.register(modEventBus);
+      net.neoforged.neoforge.common.NeoForge.EVENT_BUS.addListener(
+         com.cirserver.createciraddition.compat.CarpetNotice::onLogin);
       //Menutype
       com.cirserver.createciraddition.cleanup.ModMenuTypes.REGISTER.register(modEventBus);
       LOGGER.info("Create CIR Addition v{}: Create-only build initialized.", VERSION);
@@ -125,3 +128,4 @@ public class CreateCIRAddition {
       }
    }
 }
+

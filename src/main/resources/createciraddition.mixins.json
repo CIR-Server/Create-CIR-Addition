@@ -7,6 +7,7 @@
     "compatibilityLevel": "JAVA_21",
     "mixins": [
         "MixinMountedStorageManager",
+        "MixinNeoForgeNetworkHelper",
         "MixinPackageEntity",
         "MixinSmartBlockEntity",
         "MixinLinkBehaviour",
