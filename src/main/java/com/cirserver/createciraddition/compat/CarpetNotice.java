@@ -1,6 +1,7 @@
 package com.cirserver.createciraddition.compat;
 
 import com.cirserver.createciraddition.i18n.CirLanguage;
+import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
 import net.neoforged.neoforge.event.entity.player.PlayerEvent;
 
@@ -21,6 +22,10 @@ public final class CarpetNotice {
         if (!CirLanguage.carpetInstalled()) {
             return;
         }
-        player.sendSystemMessage(CirLanguage.forPlayer(player).text("cir.carpet.detected"));
+        for (String line : CirLanguage.forPlayer(player).string("cir.carpet.detected").split("\n", -1)) {
+            if (!line.isBlank()) {
+                player.sendSystemMessage(Component.literal(line));
+            }
+        }
     }
 }
