@@ -1,4 +1,4 @@
-﻿package com.cirserver.createciraddition;
+package com.cirserver.createciraddition;
 
 import com.cirserver.createciraddition.config.CirConfig;
 import com.cirserver.createciraddition.config.ModuleManager;
