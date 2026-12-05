@@ -26,7 +26,7 @@ BOSS血量保护模块将在3.6.x版本被移动至新模组
 
 Create CIR Addition 最初为 CIR 服务器开发。功能分为机械动力优化、机械动力修复、新增功能与模组联动四部分。Create 是必需前置；联机时客户端和服务端都需要安装本模组。AE2、Apotheosis 等只在安装后启用对应功能。
 
-> **兼容性变更（3.5.1 起）：** 不再支持 Rolling Gate。NeoForge Carpet 成为服务端必需前置，客户端可选安装：[NeoForge Carpet](https://github.com/CIR-Server/NeoForge-Carpet)。
+> **兼容性路线：** 当前版本仍兼容 Rolling Gate，但未来版本将不再支持。NeoForge Carpet 是服务端必需前置（客户端可选），且与 Rolling Gate 不兼容：[NeoForge Carpet](https://github.com/CIR-Server/NeoForge-Carpet)。
 
 [机械动力优化](#机械动力优化) · [机械动力修复](#机械动力修复) · [新增功能](#新增功能) · [模组联动](#模组联动) · [注册指令](#注册指令) · [配置文件](#配置文件) · [前置与安装](#前置与安装)
 
@@ -243,6 +243,7 @@ AE2 自带两个能给 ME 网络发电的方块。本模组提供运行时调节
 | 修复 | 自动启用条件 | 作用范围 |
 |---|---|---|
 | ME 吞吐量检测任务（ThroughputQuest）旧访问器异常 | 同时安装 `throughput_quest` 与 `ae2` | 修复服务端检测与客户端渲染；针对 1.0.0 的旧调用验证，只替换明确匹配的访问器调用，新版没有这些调用时不替换 |
+| 卷帘门（RollingGate）加载配置时卡死 | **客户端**的 `rolling_gate` 版本严格为 **`1.1.0+build.66`** | 将窗口属性更新交给游戏主线程，避免加载线程调用窗口接口；专用服务器不加载此补丁 |
 
 ThroughputQuest 补丁用 AE2 公开 getter 替换已移除的 AdvancedAE 私有访问器调用，不需要修改第三方 JAR，也不整体替换其他版本的模组逻辑。
 
@@ -469,7 +470,7 @@ README 按功能组织，逐版本的改动集中在 [CHANGELOG.md](CHANGELOG.md
 
 Create CIR Addition was originally developed for the CIR server. Features are grouped into Create optimization, Create fixes, new features and mod integrations. Create is required, and multiplayer needs CIR Addition on both client and server. AE2, Apotheosis and other integrations activate only when their required mods are installed.
 
-> **Compatibility change (from 3.5.1):** Rolling Gate is no longer supported. NeoForge Carpet is now required on the server and optional on the client: [NeoForge Carpet](https://github.com/CIR-Server/NeoForge-Carpet).
+> **Compatibility roadmap:** The current release still works with Rolling Gate, but future releases will drop support. NeoForge Carpet is required on the server (optional on the client) and is incompatible with Rolling Gate: [NeoForge Carpet](https://github.com/CIR-Server/NeoForge-Carpet).
 
 [Create optimization](#create-optimization) · [Create fixes](#create-fixes) · [New features](#new-features) · [Mod integrations](#mod-integrations) · [Commands](#commands) · [Configuration](#configuration) · [Requirements and installation](#requirements-and-installation)
 
@@ -686,6 +687,7 @@ At startup, each patch checks its required mods and versions. Missing dependenci
 | Fix | Activation condition | Scope |
 |---|---|---|
 | ThroughputQuest legacy accessor failure | Both `throughput_quest` and `ae2` are installed | Repairs server detection and client rendering; validated against 1.0.0's legacy calls. Only exact accessor-call matches are rewritten; newer versions without those calls are untouched |
+| RollingGate configuration-loading hang | A **client** has `rolling_gate` version **exactly `1.1.0+build.66`** | Dispatches window attribute updates to the game thread instead of calling window APIs from the loading worker; dedicated servers do not load the patch |
 
 The ThroughputQuest patch replaces calls to AdvancedAE's removed private accessor with AE2 public getters. No third-party JAR changes are needed, and it does not replace the complete behavior of other versions.
 
