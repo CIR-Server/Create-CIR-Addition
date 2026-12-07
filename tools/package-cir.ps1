@@ -44,7 +44,15 @@ $libs = Join-Path $ProjectRoot "build\libs"
 New-Item -ItemType Directory -Force -Path $libs | Out-Null
 $target = Join-Path $libs ("create_cir_addition-$Version.jar")
 if (Test-Path $target) { Remove-Item $target -Force }
-& $Jar --create --file $target -C $classes .
+
+# jar --create without --manifest regenerates a bare MANIFEST and DROPS MixinConfigs,
+# which silently disables every mixin in the mod (that is what happened to 3.5.1).
+# Always emit our own manifest, with CRLF line endings and a trailing blank line.
+$manifestPath = Join-Path $ProjectRoot "build\package\MANIFEST.MF"
+$manifestText = "Manifest-Version: 1.0`r`nImplementation-Version: $Version`r`nMixinConfigs: createciraddition.mixins.json`r`n`r`n"
+[System.IO.File]::WriteAllText($manifestPath, $manifestText, $Utf8NoBom)
+
+& $Jar --create --file $target --manifest $manifestPath -C $classes .
 if ($LASTEXITCODE -ne 0) { throw "jar failed" }
 
 $hash = (Get-FileHash $target -Algorithm SHA256).Hash

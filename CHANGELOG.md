@@ -1,5 +1,13 @@
 # Changelog
 
+## 3.5.2 (2026-12-07) — 紧急修复 / Emergency Fix
+
+> 紧急修复：3.5.1 打包时丢失了 MANIFEST 的 `MixinConfigs`，导致整个模组的所有 mixin 全部未加载。3.5.2 恢复了 MANIFEST 并重新打包。 / Emergency fix: 3.5.1 was packaged without `MixinConfigs` in its MANIFEST, so none of the mod's mixins loaded. 3.5.2 restores the MANIFEST and repackages the mod.
+
+- 修复 `package-cir.ps1`：`jar --create` 现在显式传入包含 `MixinConfigs: createciraddition.mixins.json` 的 MANIFEST，避免再次生成空 MANIFEST。 <br> Fixed `package-cir.ps1`: `jar --create` now receives an explicit MANIFEST containing `MixinConfigs: createciraddition.mixins.json`, preventing another empty MANIFEST.
+- 3.5.1 中失效的 gantry、存储同步、ThroughputQuest、量子环、宝石切割、PERFECT 名字、Stock Bridge 等 mixin 全部恢复。 <br> All mixins broken in 3.5.1 are restored, including gantry, storage sync, ThroughputQuest, quantum ring, gem cutting, PERFECT names, and Stock Bridge.
+- 网络协议仍为 **3.5.0**，客户端与服务端可分别升级。 <br> The network protocol remains **3.5.0**; client and server can be upgraded separately.
+
 ## 3.5.0fix — Create Stock Bridge inventory snapshots
 
 - Stock Bridge **0.2.0** + Create + AE2 only: cache remote item keys per bridge, invalidate after real reservation erasure, and skip the poll's remount when contents are unchanged. Upstream 20-tick inventory polling, request handling, priority and online-state remounts remain intact.
