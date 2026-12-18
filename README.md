@@ -39,10 +39,13 @@ Create CIR Addition 最初为 CIR 服务器开发。功能分为机械动力优�
 | `SmartBlockEntity` | 同步包节流（1/3）、按玩家距离动态调整 lazyTick 频率 |
 | `MountedStorageManager` | 提高同步冷却，减少挂载库存的重复发包 |
 | `PackageEntity` | 减少包裹实体的追踪更新 |
-| `BeltBlockEntity` | 传送带 tick 优化 |
+| `BeltBlockEntity` | 空传送带跳过空物品循环和空乘客列表分配，保留入带、反转和实体运输 |
 | `ChainConveyorBlockEntity` | 锁链运输 tick 间隔调整 |
 | `BasinBlockEntity` | 工作盆溢出检查间隔 |
-| `FunnelBlockEntity` | 漏斗 tick 优化 |
+| `FunnelBlockEntity` | 库存版本未变时复用已确认的前导空槽范围，保留筛选、槽位优先级和定量提取 |
+| `PumpBlockEntity` | 仅当泵两侧都不需要重新计算压力时跳过空回调 |
+
+仅固定在世界中的漏斗共享同一库存的空槽记录。输入、直接改写保险库槽位和重组会让记录失效。没有可靠版本号的容器、已移除的漏斗和动态结构仍由 Create 处理。检查只读当前漏斗和目标库存，不搜索邻近的输入输出设备。
 
 相关间隔可配置；调大间隔会影响更新频率，请结合实际机器规模调整。
 
@@ -186,7 +189,7 @@ P.S. 为防止玩家使用活塞，实体方块化等方式绕开方块放置检
 
 #### AE2 发电机调节迁移
 
-从 CIR 3.5.5 起，使用 NeoForge Carpet 1.2.0-rc1 或更新版本的 [/carpet ae2 generators](https://github.com/CIR-Server/NeoForge-Carpet#rules-ae2) 管理水晶谐振发电机和谐振仓。
+从 CIR 3.5.5 起，使用 NeoForge Carpet 的 [/carpet ae2 generators](https://github.com/CIR-Server/NeoForge-Carpet#rules-ae2) 管理水晶谐振发电机和谐振仓。
 
 升级前请备份 `config/create_cir_addition.toml`。如果旧版已保存发电基准，可将对应的快照键复制到 `<世界>/serverconfig/neoforge_carpet-ae2.toml` 的 `[ae2]` 段。去掉键名开头的 `ae2` 并将下一字母改成小写。例如 `ae2VibrationSnapshotValid` 对应 `vibrationSnapshotValid`。如果 Carpet 已有有效的快照，保留它。AE2 的 `config/ae2-common.toml` 仍保存当前发电参数。
 
@@ -208,6 +211,10 @@ ThroughputQuest 补丁用 AE2 公开 getter 替换已移除的 AdvancedAE 私有
 #### 库存桥接优化
 
 需要 Create: AE2 Stock Bridge（`createstockbridge`）**0.2.0**、Create 和 AE2。每台桥接器独立缓存库存，跳过无变化的重新挂载。预约物品只扣除实际预约数量。
+
+Create 6.0.10 下，空闲物流桥自动跳过空输入槽扫描。未挂单且库存版本、连接和网络均未变化时，复用库存摘要。保留原来的 20 刻检查，普通箱子、其他桥接器和无法提供变更版本的库存照常轮询。
+
+`/cir stockBridgePreferNearby` 查询就近补货状态，追加 `true` 或 `false` 可立即修改并保存。默认关闭。开启后，优先使用请求器所在区块及东南西北四个邻区块内、红石优先级不低于远端 ME 桥的库存链接。斜角不算，不加载区块。保留库存去重、缺货回退、红石请求器的分次和一次发齐模式。
 
 - 使用 **Create 6.0.10** 时，AE2 连续从 Create 仓库请求的相同物品会合并发货。桥接器每 20 刻检查一次，装满一包、连续 8 刻没有新请求或达到等待上限即可发货。普通物品每包最多 9 组。
 - 缺货、打包机拥堵时保留未发数量。不同货源、物品组件或包裹容量限制仍可能导致拆包。
@@ -234,6 +241,7 @@ ThroughputQuest 补丁用 AE2 公开 getter 替换已移除的 AdvancedAE 私有
 | `/cir giftCode` | 0 | 打开兑换码界面（**所有玩家可用**） |
 | `/cir manageGiftCode` | 4 | 打开兑换码管理界面 |
 | `/cir redstoneLinkOptimization <true\|false>` | 4 | 热切换红石终端优化 |
+| `/cir stockBridgePreferNearby [true\|false]` | 4 | 查看或切换物流桥就近补货，默认关闭 |
 
 机器运转时执行 `/profile create 200`。在 20 TPS 下，约 10 秒后聊天栏会列出每组总耗时最高的 5 项。优先看每刻毫秒数，偶发卡顿看单次峰值。`/profile create chunkloads minecraft:overworld` 会立即列出主世界的强加载来源与重叠区块。
 
@@ -322,6 +330,7 @@ perfectRainbowItems = []
 
 ```toml
 stockBridgeOptimization = true
+stockBridgePreferNearby = false
 stockBridgeBatchMaxWaitTicks = 200
 ```
 
@@ -338,7 +347,7 @@ stockBridgeBatchMaxWaitTicks = 200
 | Minecraft | **必需** | 1.21.1 |
 | NeoForge | **必需** | 21.1+ |
 | Create | **必需** | 6.0.x |
-| NeoForge Carpet | **专用服务端必需**，客户端可选 | ≥ 1.2.0-rc1 |
+| NeoForge Carpet | **专用服务端必需**，客户端可选 | ≥ 1.2.0 |
 | AE2 | 可选 | 19+（用于量子环限制等联动） |
 | Apotheosis | 可选 | 彩虹名称联动所需 |
 | KubeJS | 可选 | 彩虹名称联动所需 |
@@ -359,6 +368,7 @@ AE2、Apotheosis 等属于可选联动，不会因本模组变成必装项。Neo
 | 3.5.0 | `3.5.0` | 客户端与服务端都需要 CIR Addition 3.5.0；不接受 3.4.x 或其他协议 |
 | 3.5.0fix | `3.5.0` | 沿用原有数据包与编解码，服务端可接受已有 3.5.0 客户端；不接受 3.4.x |
 | 3.5.1 | `3.5.0` | 客户端与服务端都需要 CIR Addition；服务端另需 NeoForge Carpet 1.0.0+ |
+| 3.6.0 | `3.5.5` | 专用服要求 NeoForge Carpet 1.2.0 正式版或更高版本。控制台显示 CIR ADDITION 大字、实际版本和加载状态。 |
 | 3.5.5 | `3.5.5` | 双端使用 CIR 通道 `3.5.5`。专用服务端还需 NeoForge Carpet 1.2.0-rc1 或更新版本。 |
 
 3.5.0fix 只增加库存桥接修复，并没有把整个模组改成“客户端可选”。由 3.4.x 升级到 3.5.0 协议时仍需同时升级客户端和服务端。
@@ -413,10 +423,13 @@ Create CIR Addition was originally developed for the CIR server. Features are gr
 | `SmartBlockEntity` | Sync packet throttling (1/3), `lazyTick` rate scaled by player distance |
 | `MountedStorageManager` | Longer sync cooldown, fewer repeated packets for mounted storage |
 | `PackageEntity` | Fewer tracking updates for package entities |
-| `BeltBlockEntity` | Belt tick optimization |
+| `BeltBlockEntity` | Skip empty transport loops and empty passenger lists after insertions and reversals |
 | `ChainConveyorBlockEntity` | Chain conveyor tick interval |
 | `BasinBlockEntity` | Basin overflow check interval |
-| `FunnelBlockEntity` | Funnel tick optimization |
+| `FunnelBlockEntity` | Skip known empty leading slots in versioned inventories while preserving filters, slot order and exact amounts |
+| `PumpBlockEntity` | Skip empty pressure callbacks when both pump sides are clean |
+
+Only stationary funnels share a hint about empty slots on the same versioned inventory. Inputs, direct vault edits and rebuilds invalidate it. Unversioned inventories, removed funnels and mounted storage use Create’s original logic. Validation never searches for neighbouring machines.
 
 The intervals are configurable. Increasing them changes update frequency, so tune them for the machinery in your world.
 
@@ -560,7 +573,7 @@ Limits, the base exemption radius, and whether the feature is enabled at all are
 
 #### AE2 generator controls
 
-Starting with CIR 3.5.5, use [/carpet ae2 generators](https://github.com/CIR-Server/NeoForge-Carpet#rules-ae2) in NeoForge Carpet 1.2.0-rc1 or newer to manage the Crystal Resonance Generator and Vibration Chamber.
+Starting with CIR 3.5.5, use [/carpet ae2 generators](https://github.com/CIR-Server/NeoForge-Carpet#rules-ae2) in NeoForge Carpet to manage the Crystal Resonance Generator and Vibration Chamber.
 
 Before upgrading, back up `config/create_cir_addition.toml`. If you have a saved baseline, copy its snapshot keys to the `[ae2]` section of `<world>/serverconfig/neoforge_carpet-ae2.toml`. Drop the `ae2` prefix and lowercase the next letter. For example, `ae2VibrationSnapshotValid` becomes `vibrationSnapshotValid`. Keep any valid snapshots that Carpet already has. AE2 stores the current output settings in `config/ae2-common.toml`.
 
@@ -582,6 +595,10 @@ The ThroughputQuest patch replaces calls to AdvancedAE's removed private accesso
 #### Stock Bridge optimization
 
 Requires Create: AE2 Stock Bridge (`createstockbridge`) **0.2.0**, Create and AE2. CIR caches stock per bridge, skips redundant storage remounts and subtracts only the reserved quantity from available stock.
+
+On Create 6.0.10, idle bridges skip empty input scans and reuse stock summaries when the grid, links and inventory revisions are unchanged and no orders are pending. The 20-tick check stays active. Unversioned inventories and other bridges still use normal polling.
+
+Use `/cir stockBridgePreferNearby` to check the setting. Append `true` or `false` to change and save it. The default is off. When enabled, Create stock links in the requester’s chunk or its four side neighbours take precedence over a distant ME bridge of equal or lower redstone priority. Diagonal chunks do not qualify. This never loads chunks and retains deduplication, fallback and both redstone request modes.
 
 - On **Create 6.0.10**, CIR groups consecutive AE2 requests for identical items from Create storage. Each bridge checks its queue every 20 ticks. A full package, eight quiet ticks or the configured timeout makes the batch eligible. A single package can carry up to nine ordinary stacks.
 - Shortages and congestion leave unsent quantities in the bridge queue. Separate sources, item components and package limits can still split a shipment.
@@ -608,6 +625,7 @@ Use `/cir` for administration and `/profile create` for Create diagnostics.
 | `/cir giftCode` | 0 | Open the gift code redemption screen |
 | `/cir manageGiftCode` | 4 | Open the gift code management screen |
 | `/cir redstoneLinkOptimization <true\|false>` | 4 | Toggle the redstone link cache at runtime |
+| `/cir stockBridgePreferNearby [true\|false]` | 4 | Query or change local stock preference for Stock Bridge. Off by default |
 
 Run `/profile create 200` while the machines are active. At 20 TPS the top five sites by total time in each group appear in chat after about 10 seconds. Check milliseconds per tick for sustained load and peak time for spikes. `/profile create chunkloads minecraft:overworld` immediately lists forced chunks and overlaps in the Overworld.
 
@@ -696,6 +714,7 @@ Rainbow names require Apotheosis and KubeJS. Restart after changing the item lis
 
 ```toml
 stockBridgeOptimization = true
+stockBridgePreferNearby = false
 stockBridgeBatchMaxWaitTicks = 200
 ```
 
@@ -712,7 +731,7 @@ File: `config/create_cir_addition/gift_codes.json`. Generated on first use; rede
 | Minecraft | **Yes** | 1.21.1 |
 | NeoForge | **Yes** | 21.1+ |
 | Create | **Yes** | 6.0.x |
-| NeoForge Carpet | **Required on dedicated servers**, optional on clients | ≥ 1.2.0-rc1 |
+| NeoForge Carpet | **Required on dedicated servers**, optional on clients | ≥ 1.2.0 |
 | AE2 | Optional | 19+ (for quantum ring limits and other integrations) |
 | Apotheosis | Optional | Required for rainbow item names |
 | KubeJS | Optional | Required for rainbow item names |
@@ -733,6 +752,7 @@ AE2, Apotheosis and the other integrations remain optional dependencies. NeoForg
 | 3.5.0 | `3.5.0` | CIR Addition is required on both client and server; 3.4.x and other protocols are rejected |
 | 3.5.0fix | `3.5.0` | Reuses existing payloads and codecs; an updated server accepts existing 3.5.0 clients, but not 3.4.x |
 | 3.5.1 | `3.5.0` | CIR Addition is required on both client and server; the server also requires NeoForge Carpet 1.0.0+ |
+| 3.6.0 | `3.5.5` | Dedicated servers require NeoForge Carpet 1.2.0 stable or later. The console prints the CIR ADDITION banner, loaded version and status. |
 | 3.5.5 | `3.5.5` | Both sides use CIR protocol `3.5.5`. Dedicated servers also require NeoForge Carpet 1.2.0-rc1 or later. |
 
 3.5.0fix only adds the Stock Bridge fix; it does not make the entire mod optional on clients. Moving from 3.4.x to protocol 3.5.0 still requires updating both sides.

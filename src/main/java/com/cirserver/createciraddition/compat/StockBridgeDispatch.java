@@ -123,7 +123,8 @@ public final class StockBridgeDispatch {
         // Its boolean alone cannot distinguish zero, partial and complete extraction.
         for (int attempt = 0; attempt < 2 && wanted > 0; attempt++) {
             var order = PackageOrderWithCrafts.simple(List.of(new BigItemStack(stack, wanted)));
-            var plan = LogisticsManager.findPackagersForRequest(behaviour.freqId, order, ignored, behaviour.recipeAddress);
+            var plan = StockBridgeRoute.from(bridge, () ->
+                    LogisticsManager.findPackagersForRequest(behaviour.freqId, order, ignored, behaviour.recipeAddress));
             if (plan.isEmpty()) return 0;
             for (var packager : plan.keySet()) {
                 if (packager.isTooBusyFor(RequestType.RESTOCK)) return 0;

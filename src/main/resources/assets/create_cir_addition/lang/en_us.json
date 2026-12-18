@@ -77,7 +77,6 @@
   "cir.forceclear.end": "Pick up important items now!",
   "cir.forceclear.warn": "All dropped items will be permanently deleted without entering the trash bin! ",
   "cir.perfect_rainbow.unconfigured": "PERFECT rarity item list is not configured. Please edit it in the config file.",
-  "cir.carpet.detected": "[CIR Addition] NeoForge Carpet detected.\nCreate info commands and rule settings are available.",
   "cir.profile.busy": "[CIR] A Create profile is already running.",
   "cir.profile.started": "[CIR] Profiling Create for %s game ticks.",
   "cir.profile.done": "[CIR] Create profile over %s game ticks",

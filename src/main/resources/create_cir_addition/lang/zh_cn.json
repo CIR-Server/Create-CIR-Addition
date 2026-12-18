@@ -1,4 +1,7 @@
 {
+  "stock_bridge.nearby": "优先从附近的机械动力库存补货 (stockBridgePreferNearby = %s)",
+  "stock_bridge.unavailable": "需要安装 Create 6.0.10、Stock Bridge 0.2.0 和 AE2。",
+  "stock_bridge.save_failed": "无法保存 create_cir_addition.toml，已保留原设置。",
   "language.name": "简体中文",
   "language.auto": "跟随客户端",
 

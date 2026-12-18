@@ -20,6 +20,12 @@ Before publishing, perform the runtime checks in CONTRIBUTING.md, including:
 
 Static checks cannot establish that runtime mixin application or a live connection succeeds. The 3.4.8 local build has not yet completed these runtime checks.
 
+## 3.6.0 release checks
+
+- Ran the packaged 3.6.0 and NeoForge Carpet 1.2.0 JARs with Create 6.0.10, Stock Bridge 0.2.0, AE2 19.2.20, Applied Flux, Applied Generators and Create Diesel Generators on NeoForge 21.1.267. All 144 required GameTests passed, including the shared Carpet suite, depot transfer after a redstone lock, funnel invalidation and bridge routing.
+- NeoForge rejected Carpet 1.2.0-rc2 at dependency resolution. The dedicated server requires Carpet 1.2.0 stable or later. CIR protocol 3.5.5 is unchanged.
+- Both load banners and versions appeared once. The login test checked a single delayed Create message with a clickable link. These checks do not exercise the graphical mod menu.
+
 ## RollingGate startup regression
 
 Four live thread snapshots on 2026-11-20 showed RollingGate 1.1.0+build.66's configuration-loading worker stuck in `GLFW.glfwSetWindowAttrib`, while the render thread waited for that worker through `ModLoader.waitForFuture`. GLFW permits this window call only on the main thread.

@@ -4,6 +4,9 @@ import appeng.api.crafting.IPatternDetails;
 import appeng.api.stacks.AEKey;
 import appeng.api.stacks.KeyCounter;
 import com.cirserver.createciraddition.compat.StockBridgeDispatch;
+import com.cirserver.createciraddition.compat.StockBridgeIdle;
+import com.simibubi.create.content.logistics.packagerLink.LogisticallyLinkedBehaviour;
+import java.util.Collection;
 import com.cirserver.createciraddition.compat.StockBridgeSnapshotAccess;
 import com.cirserver.createciraddition.compat.StockBridgeSnapshots;
 import com.cirserver.createciraddition.config.CirConfig;
@@ -26,7 +29,33 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 @Mixin(value = AbstractAEStockBridgeBlockEntity.class, remap = false)
-public abstract class MixinStockBridgeBlockEntity implements StockBridgeSnapshotAccess {
+public abstract class MixinStockBridgeBlockEntity implements StockBridgeSnapshotAccess, StockBridgeIdle.Owner {
+    @Unique private final StockBridgeIdle cir$idle = new StockBridgeIdle();
+    @Unique private boolean cir$polling;
+
+    @Inject(method = "tick", require = 1, at = @At(value = "INVOKE",
+            target = "Lcom/tom/stockbridge/block/entity/BridgeBehaviour;getItems()Lcom/simibubi/create/content/logistics/packager/InventorySummary;"))
+    private void cir$beginPoll(CallbackInfo ci) {
+        cir$polling = true;
+    }
+
+    @Override
+    public InventorySummary cir$unchangedStock(Collection<LogisticallyLinkedBehaviour> links) {
+        // External callers of getItems always receive an independent summary.
+        if (!cir$polling) return null;
+        cir$polling = false;
+        if (items == null || !itemRequests.isEmpty()) {
+            cir$idle.wake();
+            return null;
+        }
+        return cir$idle.unchanged((AbstractAEStockBridgeBlockEntity) (Object) this, links) ? items : null;
+    }
+
+    @Inject(method = "onMainNodeStateChanged", at = @At("RETURN"), require = 1)
+    private void cir$wakeGrid(CallbackInfo ci) {
+        cir$idle.wake();
+    }
+
     @Shadow protected InventorySummary items;
     @Shadow private KeyCounter itemRequests;
     @Unique private final StockBridgeDispatch cir$dispatch = new StockBridgeDispatch();
@@ -62,6 +91,7 @@ public abstract class MixinStockBridgeBlockEntity implements StockBridgeSnapshot
 
     @Override
     public void cir$invalidateStockBridgeSnapshot() {
+        cir$idle.wake();
         cir$stockSnapshots.invalidate();
     }
 
@@ -73,6 +103,7 @@ public abstract class MixinStockBridgeBlockEntity implements StockBridgeSnapshot
 
     @Inject(method = "pushPattern", at = @At("RETURN"), require = 1)
     private void cir$recordPush(IPatternDetails pattern, KeyCounter[] inputs, CallbackInfoReturnable<Boolean> result) {
+        if (result.getReturnValueZ()) cir$idle.wake();
         if (result.getReturnValueZ() && pattern instanceof VirtualPattern virtual && cir$batchEnabled()
                 && itemRequests.get(virtual.getResult()) > 0) {
             cir$dispatch.pushed((AbstractAEStockBridgeBlockEntity) (Object) this, virtual.getResult());
@@ -81,6 +112,7 @@ public abstract class MixinStockBridgeBlockEntity implements StockBridgeSnapshot
 
     @Inject(method = "read", at = @At("RETURN"), require = 1)
     private void cir$afterLoad(CallbackInfo ci) {
+        cir$idle.wake();
         cir$dispatch.reset();
         cir$stockSnapshots.clear();
     }
@@ -90,6 +122,11 @@ public abstract class MixinStockBridgeBlockEntity implements StockBridgeSnapshot
             target = "Lcom/tom/stockbridge/ae/AbstractAEStockBridgeBlockEntity;items:Lcom/simibubi/create/content/logistics/packager/InventorySummary;",
             opcode = Opcodes.PUTFIELD, shift = At.Shift.AFTER), cancellable = true, require = 1)
     private void cir$batchPoll(CallbackInfo ci) {
+        cir$polling = false;
+        if (cir$idle.sleeping() && itemRequests.isEmpty()) {
+            ci.cancel();
+            return;
+        }
         if (!cir$batchEnabled()) {
             cir$dispatch.reset();
             return;

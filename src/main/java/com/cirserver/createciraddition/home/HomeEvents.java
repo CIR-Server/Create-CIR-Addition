@@ -275,6 +275,11 @@ public class HomeEvents {
                         return 1;
                     })
                 )
+                .then(Commands.literal("stockBridgePreferNearby")
+                    .requires(source -> source.hasPermission(4))
+                    .executes(ctx -> stockBridgeNearby(ctx.getSource(), null))
+                    .then(Commands.argument("enabled", BoolArgumentType.bool())
+                        .executes(ctx -> stockBridgeNearby(ctx.getSource(), BoolArgumentType.getBool(ctx, "enabled")))))
                 // /cir redstonelinkoptimization <true|false> —— 红石终端优化开关（4 级，立即生效并写盘）
                 .then(Commands.literal("redstoneLinkOptimization")
                     .requires(source -> source.hasPermission(4))
@@ -340,5 +345,31 @@ public class HomeEvents {
                 .chat(source, "cir.home.set_failed", String.valueOf(t.getMessage())));
             return 0;
         }
+    }
+
+    private static int stockBridgeNearby(net.minecraft.commands.CommandSourceStack source, Boolean enabled) {
+        var language = com.cirserver.createciraddition.i18n.CirLanguage.forSource(source);
+        var mods = net.neoforged.fml.ModList.get();
+        if (!mods.isLoaded("ae2") || !mods.getModContainerById("createstockbridge")
+                .map(m -> "0.2.0".equals(m.getModInfo().getVersion().toString())).orElse(false)
+                || !mods.getModContainerById("create")
+                .map(m -> "6.0.10".equals(m.getModInfo().getVersion().toString())).orElse(false)) {
+            source.sendFailure(language.text("stock_bridge.unavailable"));
+            return 0;
+        }
+        var option = CirConfig.STOCK_BRIDGE_PREFER_NEARBY;
+        boolean before = option.get();
+        if (enabled != null && enabled != before) {
+            try {
+                option.set(enabled);
+                CirConfig.SPEC.save();
+            } catch (RuntimeException failure) {
+                option.set(before);
+                source.sendFailure(language.text("stock_bridge.save_failed"));
+                return 0;
+            }
+        }
+        source.sendSuccess(() -> language.text("stock_bridge.nearby", option.get().toString()), enabled != null);
+        return 1;
     }
 }

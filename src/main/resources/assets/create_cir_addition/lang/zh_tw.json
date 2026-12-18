@@ -77,7 +77,6 @@
   "cir.forceclear.end": "請立即拾取重要物品！",
   "cir.forceclear.warn": "所有掉落物將永久刪除，不進入垃圾桶！",
   "cir.perfect_rainbow.unconfigured": "未設定「完美」稀有度物品列表，請在設定檔中編輯",
-  "cir.carpet.detected": "[CIR Addition] 偵測到 NeoForge Carpet 已安裝，\n可以使用機械動力資訊查詢與規則設定。",
   "cir.profile.busy": "[CIR] 已有一個機械動力取樣正在執行。",
   "cir.profile.started": "[CIR] 開始取樣機械動力，持續 %s 個遊戲刻。",
   "cir.profile.done": "[CIR] 機械動力耗時報告 · %s 個遊戲刻",

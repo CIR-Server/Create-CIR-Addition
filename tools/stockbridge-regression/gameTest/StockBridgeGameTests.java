@@ -5,6 +5,22 @@ import appeng.api.stacks.AEItemKey;
 import appeng.api.stacks.KeyCounter;
 import appeng.api.storage.MEStorage;
 import com.simibubi.create.content.logistics.BigItemStack;
+import com.simibubi.create.content.logistics.funnel.FunnelBlockEntity;
+import com.simibubi.create.content.logistics.funnel.FunnelBlock;
+import com.simibubi.create.content.logistics.funnel.FunnelMovementBehaviour;
+import com.simibubi.create.content.logistics.vault.ItemVaultBlockEntity;
+import com.simibubi.create.content.contraptions.mounted.MountedContraption;
+import com.simibubi.create.content.contraptions.behaviour.MovementContext;
+import net.minecraft.world.level.levelgen.structure.templatesystem.StructureTemplate.StructureBlockInfo;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.world.entity.item.ItemEntity;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.Vec3;
+import com.simibubi.create.content.kinetics.belt.BeltBlockEntity;
+import com.simibubi.create.content.kinetics.belt.transport.BeltInventory;
+import com.simibubi.create.content.kinetics.belt.transport.TransportedItemStack;
+import com.simibubi.create.foundation.item.ItemHelper.ExtractionCountMode;
+import net.minecraft.world.level.block.EntityBlock;
 import com.simibubi.create.content.logistics.box.PackageItem;
 import com.simibubi.create.content.logistics.packager.InventorySummary;
 import com.simibubi.create.content.logistics.packager.PackagerBlockEntity;
@@ -14,6 +30,14 @@ import com.tom.stockbridge.ae.AERemoteItemKey;
 import com.tom.stockbridge.ae.AEStockBridgeBlockEntity;
 import com.tom.stockbridge.ae.AbstractAEStockBridgeBlockEntity;
 import com.tom.stockbridge.ae.VirtualPattern;
+import com.simibubi.create.content.logistics.packager.PackagingRequest;
+import com.simibubi.create.content.logistics.redstoneRequester.RedstoneRequesterBlockEntity;
+import com.simibubi.create.content.logistics.stockTicker.PackageOrderWithCrafts;
+import com.simibubi.create.foundation.blockEntity.behaviour.inventory.InvManipulationBehaviour;
+import com.simibubi.create.foundation.blockEntity.behaviour.inventory.VersionedInventoryWrapper;
+import net.createmod.catnip.data.Pair;
+import net.neoforged.neoforge.items.ItemStackHandler;
+import org.apache.commons.lang3.mutable.MutableBoolean;
 import java.util.ArrayList;
 import java.util.List;
 import net.minecraft.core.BlockPos;
@@ -285,6 +309,331 @@ public final class StockBridgeGameTests {
             System.out.println("STOCK-BRIDGE after 64-5 remaining=" + visible.get(key));
             test.assertTrue(visible.get(key) == (BASELINE ? 0 : 59) && visible.get(AERemoteItemKey.of(named)) == 7,
                     "wrong count or mismatched component");
+            test.succeed();
+        });
+    }
+
+    @GameTest(template = "hopper_counter", batch = "stock_bridge_routes", timeoutTicks = 110)
+    public static void nearbyOrNative(GameTestHelper test) {
+        if (BASELINE || !net.neoforged.fml.ModList.get().isLoaded("create_cir_addition")) { test.succeed(); return; }
+        Rig rig = setup(test, 64);
+        var level = test.getLevel();
+        var local = rig.packager.getBlockPos().above();
+        var stock = (PackagerLinkBlockEntity) level.getBlockEntity(local);
+        // Count attempts rather than requiring extra loaded chunks for a second live grid.
+        class Probe extends AEStockBridgeBlockEntity {
+            int calls;
+            Probe() { super(rig.bridge.getType(), local.east(80), rig.bridge.getBlockState()); }
+            @Override public Pair<PackagerBlockEntity, PackagingRequest> processRequest(ItemStack stack, int count,
+                    String address, int index, MutableBoolean last, int id, PackageOrderWithCrafts context) {
+                calls++;
+                return null;
+            }
+        }
+        var probe = new Probe();
+        probe.setLevel(level);
+        var req = BuiltInRegistries.BLOCK.get(ResourceLocation.parse("create:redstone_requester"));
+        test.runAtTickTime(43, () -> {
+            var server = level.getServer();
+            var dispatcher = server.getCommands().getDispatcher();
+            var source = server.createCommandSourceStack();
+            String toggle = "cir stockBridgePreferNearby";
+            try {
+                test.assertTrue(dispatcher.execute(toggle, source) == 1, "missing /cir query");
+                test.assertTrue(dispatcher.parse(toggle + " true", source.withPermission(3))
+                        .getReader().canRead(), "permission level 3 could change routing");
+                var network = java.util.UUID.randomUUID();
+                probe.behaviour.freqId = network;
+                stock.behaviour.freqId = network;
+                LogisticallyLinkedBehaviour.keepAlive(probe.behaviour);
+                LogisticallyLinkedBehaviour.keepAlive(stock.behaviour);
+                int[][] offsets = {{0,0},{0,0},{1,0},{0,-1},{-1,0},{0,1},{1,1},{0,2},{0,0},{0,0}};
+                for (int i = 0; i < offsets.length; i++) {
+                    if (i == 0 || i == 9) {
+                        test.assertTrue(dispatcher.execute(toggle + " false", source) == 1, "could not disable");
+                    } else if (i == 1) {
+                        test.assertTrue(dispatcher.execute(toggle + " true", source) == 1, "could not enable");
+                    }
+                    stock.behaviour.redstonePower = i == 8 ? 5 : 0;
+                    var requester = (RedstoneRequesterBlockEntity) ((net.minecraft.world.level.block.EntityBlock) req)
+                            .newBlockEntity(local.offset(offsets[i][0] * 16, 0, offsets[i][1] * 16), req.defaultBlockState());
+                    requester.setLevel(level);
+                    requester.behaviour.freqId = network;
+                    probe.calls = 0;
+                    rig.packager.heldBox = ItemStack.EMPTY;
+                    rig.packager.queuedExitingPackages.clear();
+                    requester.broadcastPackageRequest(LogisticallyLinkedBehaviour.RequestType.RESTOCK,
+                            PackageOrderWithCrafts.simple(List.of(new BigItemStack(IRON.copy(), 1))), null, "AE");
+                    int expected = i >= 1 && i <= 5 ? 0 : 1;
+                    test.assertTrue(probe.calls == expected && rig.barrel.getItem(0).getCount() == 63 - i,
+                            "wrong ME fallback at case " + i + ", probes " + probe.calls);
+                }
+                test.succeed();
+            } catch (com.mojang.brigadier.exceptions.CommandSyntaxException ex) {
+                throw new AssertionError(ex);
+            } finally {
+                server.getCommands().performPrefixedCommand(source, toggle + " false");
+            }
+        });
+    }
+
+    @GameTest(template = "hopper_counter", batch = "stock_bridge_idle", timeoutTicks = 160)
+    public static void sleepAndWake(GameTestHelper test) {
+        if (BASELINE || !net.neoforged.fml.ModList.get().isLoaded("create_cir_addition")) { test.succeed(); return; }
+        var rig = setup(test, 0);
+        var vault = rig.packager.getBlockPos().west();
+        test.getLevel().setBlockAndUpdate(vault, BuiltInRegistries.BLOCK
+                .get(ResourceLocation.parse("create:item_vault")).defaultBlockState());
+        var input = rig.bridge.getInv();
+        test.assertTrue(input.isInsertEmpty() && input.isInsertEmpty(), "nonempty input");
+        input.insertItem(0, IRON.copy(), true);
+        test.assertTrue(input.isInsertEmpty(), "simulation woke input");
+        input.insertItem(0, IRON.copy(), false);
+        test.assertTrue(!input.isInsertEmpty(), "insert failed to wake");
+        input.insertW.extractItem(0, 1, false);
+        test.assertTrue(input.isInsertEmpty(), "drain did not return to idle");
+        var summary = new InventorySummary[1];
+        test.runAtTickTime(23, () -> {
+            var target = rig.packager.targetInventory.getInventory();
+            test.assertTrue(target instanceof VersionedInventoryWrapper, "vault did not expose a versioned inventory");
+            ((VersionedInventoryWrapper) target).setStackInSlot(0, IRON.copyWithCount(9));
+        });
+        test.runAtTickTime(66, () -> {
+            summary[0] = (InventorySummary) field(rig.bridge, "items");
+            test.assertTrue(summary[0].getCountOf(IRON) == 9, "versioned inventory not visible");
+        });
+        test.runAtTickTime(90, () -> {
+            test.assertTrue(field(rig.bridge, "items") == summary[0], "rebuilt idle summary");
+            ((VersionedInventoryWrapper) rig.packager.targetInventory.getInventory()).setStackInSlot(0, IRON.copyWithCount(18));
+        });
+        test.runAtTickTime(112, () -> {
+            test.assertTrue(((InventorySummary) field(rig.bridge, "items")).getCountOf(IRON) == 18, "missed refill");
+            rig.push(8);
+        });
+        test.runAtTickTime(146, () -> {
+            test.assertTrue(rig.pending() == 0 && rig.parcels().equals(List.of(8)), "missed request after sleep");
+            test.succeed();
+        });
+    }
+
+    @GameTest(template = "hopper_counter", batch = "create_transport")
+    public static void funnelSlotPriority(GameTestHelper test) {
+        class Slots extends ItemStackHandler {
+            int reads;
+            Slots() { super(256); }
+            @Override public ItemStack getStackInSlot(int slot) {
+                reads++;
+                return super.getStackInSlot(slot);
+            }
+        }
+        var slots = new Slots();
+        var inv = new VersionedInventoryWrapper(slots);
+        inv.setStackInSlot(200, IRON.copyWithCount(12));
+        var pos = test.absolutePos(new BlockPos(1, 2, 1));
+        var block = BuiltInRegistries.BLOCK.get(ResourceLocation.parse("create:andesite_funnel"));
+        var level = test.getLevel();
+        level.setBlockAndUpdate(pos, block.defaultBlockState());
+        var funnel = (FunnelBlockEntity) level.getBlockEntity(pos);
+        var extractor = new InvManipulationBehaviour(funnel, (world, p, state) -> null);
+        try {
+            var target = InvManipulationBehaviour.class.getSuperclass().getDeclaredField("targetCapability");
+            target.setAccessible(true);
+            target.set(extractor, inv);
+        } catch (ReflectiveOperationException ex) { throw new AssertionError(ex); }
+        slots.reads = 0;
+        test.assertTrue(extractor.extract(ExtractionCountMode.UPTO, 1).is(Items.IRON_INGOT), "first extraction");
+        int first = slots.reads;
+        slots.reads = 0;
+        test.assertTrue(extractor.extract(ExtractionCountMode.UPTO, 1).is(Items.IRON_INGOT), "second extraction");
+        System.out.println("CIR funnel reads first=" + first + " repeat=" + slots.reads);
+        boolean optimized = !BASELINE && net.neoforged.fml.ModList.get().isLoaded("create_cir_addition");
+        test.assertTrue(!optimized || first >= 201 && slots.reads == 1, "rescanned empty slots");
+        var secondPos = pos.east();
+        level.setBlockAndUpdate(secondPos, block.defaultBlockState());
+        var second = (FunnelBlockEntity) level.getBlockEntity(secondPos);
+        var other = new InvManipulationBehaviour(second, (world, p, state) -> null);
+        try {
+            var target = InvManipulationBehaviour.class.getSuperclass().getDeclaredField("targetCapability");
+            target.setAccessible(true);
+            target.set(other, inv);
+        } catch (ReflectiveOperationException ex) { throw new AssertionError(ex); }
+        slots.reads = 0;
+        other.simulate();
+        test.assertTrue(other.extract(ExtractionCountMode.UPTO, 1).is(Items.IRON_INGOT)
+                && (!optimized || slots.reads == 1), "second funnel did not reuse the prefix");
+        second.markVirtual();
+        slots.reads = 0;
+        other.simulate();
+        test.assertTrue(other.extract(ExtractionCountMode.UPTO, 1).is(Items.IRON_INGOT)
+                && slots.reads >= 201, "virtual funnel reused fixed inventory hints");
+        inv.setStackInSlot(2, new ItemStack(Items.GOLD_INGOT, 2));
+        test.assertTrue(extractor.extract(ExtractionCountMode.UPTO, 1, it -> it.is(Items.IRON_INGOT))
+                .is(Items.IRON_INGOT), "filter changed");
+        test.assertTrue(extractor.extract(ExtractionCountMode.UPTO, 1).is(Items.GOLD_INGOT), "earlier slot skipped");
+        inv.setStackInSlot(2, ItemStack.EMPTY);
+        inv.setStackInSlot(202, IRON.copyWithCount(10));
+        test.assertTrue(extractor.extract(ExtractionCountMode.EXACTLY, 20).isEmpty()
+                && slots.getStackInSlot(200).getCount() == 9, "strict request partially drained");
+        test.assertTrue(extractor.extract(ExtractionCountMode.EXACTLY, 19).getCount() == 19
+                && slots.getStackInSlot(202).isEmpty(), "strict request did not cross slots");
+        test.succeed();
+    }
+
+    @GameTest(template = "hopper_counter", batch = "create_transport")
+    public static void beltWakeAndReverse(GameTestHelper test) {
+        var block = BuiltInRegistries.BLOCK.get(ResourceLocation.parse("create:belt"));
+        var pos = test.absolutePos(new BlockPos(1, 2, 1));
+        var belt = (BeltBlockEntity) ((EntityBlock) block).newBlockEntity(pos, block.defaultBlockState());
+        belt.setLevel(test.getLevel());
+        belt.beltLength = 8;
+        var transport = new BeltInventory(belt);
+        belt.setSpeed(32);
+        transport.tick();
+        var item = new TransportedItemStack(IRON.copyWithCount(5));
+        item.beltPosition = 3.5f;
+        transport.addItem(item);
+        transport.tick();
+        float moved = item.beltPosition;
+        test.assertTrue(moved != 3.5f && transport.getTransportedItems().size() == 1, "first insertion lost");
+        belt.setSpeed(-32);
+        transport.tick();
+        test.assertTrue(Math.abs(item.beltPosition - 3.5f) < .001f && item.stack.getCount() == 5,
+                "reverse failed or changed count");
+        test.succeed();
+    }
+
+    private static InvManipulationBehaviour attach(GameTestHelper test, BlockPos vault, Direction side, boolean output) {
+        var level = test.getLevel();
+        var funnel = BuiltInRegistries.BLOCK.get(ResourceLocation.parse("create:andesite_funnel")).defaultBlockState()
+                .setValue(BlockStateProperties.FACING, side).setValue(FunnelBlock.EXTRACTING, output);
+        var pos = vault.relative(side);
+        level.setBlockAndUpdate(pos, funnel);
+        var inv = ((FunnelBlockEntity) level.getBlockEntity(pos)).getBehaviour(InvManipulationBehaviour.TYPE);
+        inv.findNewCapability();
+        return inv;
+    }
+
+    @GameTest(template = "hopper_counter", batch = "create_transport")
+    public static void simultaneousVaultIO(GameTestHelper test) {
+        var level = test.getLevel();
+        var pos = test.absolutePos(new BlockPos(2, 2, 2));
+        var state = BuiltInRegistries.BLOCK.get(ResourceLocation.parse("create:item_vault")).defaultBlockState();
+        level.setBlockAndUpdate(pos, state);
+        var vault = (ItemVaultBlockEntity) level.getBlockEntity(pos);
+        var a = attach(test, pos, Direction.EAST, true);
+        var source = (VersionedInventoryWrapper) a.getInventory();
+        int last = source.getSlots() - 1;
+        source.setStackInSlot(last, IRON.copyWithCount(64));
+        test.assertTrue(a.extract(ExtractionCountMode.UPTO, 1).is(Items.IRON_INGOT), "first output");
+        var b = attach(test, pos, Direction.WEST, true);
+        var c = attach(test, pos, Direction.NORTH, false);
+        var d = attach(test, pos, Direction.SOUTH, false);
+        test.assertTrue(b.getInventory() == source && c.getInventory() == source && d.getInventory() == source,
+                "four funnels did not bind to one vault");
+        test.assertTrue(b.extract(ExtractionCountMode.UPTO, 2).getCount() == 2, "new output missed source");
+        test.assertTrue(c.insert(new ItemStack(Items.GOLD_INGOT, 4)).isEmpty()
+                && d.insert(new ItemStack(Items.COPPER_INGOT, 6)).isEmpty(), "parallel inputs");
+        test.assertTrue(a.extract(ExtractionCountMode.EXACTLY, 4).is(Items.GOLD_INGOT)
+                && b.extract(ExtractionCountMode.EXACTLY, 6).is(Items.COPPER_INGOT), "input ordering");
+        test.assertTrue(a.extract(ExtractionCountMode.UPTO, 1).is(Items.IRON_INGOT), "resume output");
+        // This write deliberately bypasses VersionedInventoryWrapper.
+        vault.getInventoryOfBlock().setStackInSlot(0, new ItemStack(Items.DIAMOND));
+        test.assertTrue(b.extract(ExtractionCountMode.UPTO, 1).is(Items.DIAMOND), "missed raw slot write");
+        level.setBlockAndUpdate(pos.west(), Blocks.AIR.defaultBlockState());
+        test.assertTrue(a.extract(ExtractionCountMode.UPTO, 1).is(Items.IRON_INGOT), "surviving output stalled");
+        var replacement = attach(test, pos, Direction.WEST, true);
+        for (int i = 0; i < 20; i++) {
+            test.assertTrue(c.insert(new ItemStack(Items.GOLD_INGOT)).isEmpty(), "insert failed");
+            test.assertTrue(replacement.extract(ExtractionCountMode.UPTO, 1).is(Items.GOLD_INGOT), "stale slot");
+            test.assertTrue(d.insert(new ItemStack(Items.COPPER_INGOT)).isEmpty(), "second input failed");
+            test.assertTrue(a.extract(ExtractionCountMode.UPTO, 1).is(Items.COPPER_INGOT), "second output stale");
+        }
+        test.assertTrue(source.getStackInSlot(last).getCount() == 59, "iron lost in alternating IO");
+        level.setBlockAndUpdate(pos, Blocks.AIR.defaultBlockState());
+        a.onNeighborChanged(pos);
+        a.tick();
+        test.assertTrue(a.extract(ExtractionCountMode.UPTO, 1).isEmpty(), "removed vault still supplied items");
+        level.setBlockAndUpdate(pos, state);
+        var rebound = attach(test, pos, Direction.EAST, true);
+        var fresh = (VersionedInventoryWrapper) rebound.getInventory();
+        test.assertTrue(fresh != source, "old inventory after rebuild");
+        fresh.setStackInSlot(0, new ItemStack(Items.REDSTONE, 9));
+        test.assertTrue(rebound.extract(ExtractionCountMode.EXACTLY, 9).is(Items.REDSTONE)
+                && rebound.extract(ExtractionCountMode.UPTO, 1).isEmpty(), "stale output after rebuild");
+        test.succeed();
+    }
+
+    @GameTest(template = "hopper_counter", batch = "create_transport")
+    public static void mountedFunnelNative(GameTestHelper test) {
+        class Slots extends ItemStackHandler {
+            int reads;
+            Slots() { super(64); }
+            @Override public ItemStack getStackInSlot(int slot) {
+                reads++;
+                return super.getStackInSlot(slot);
+            }
+        }
+        var slots = new Slots();
+        slots.setStackInSlot(49, IRON.copyWithCount(3));
+        var vehicle = new MountedContraption();
+        vehicle.getStorage().initialize();
+        vehicle.getStorage().attachExternal(new VersionedInventoryWrapper(slots));
+        var state = BuiltInRegistries.BLOCK.get(ResourceLocation.parse("create:andesite_funnel")).defaultBlockState()
+                .setValue(BlockStateProperties.FACING, Direction.DOWN).setValue(FunnelBlock.EXTRACTING, true);
+        var level = test.getLevel();
+        var pos = test.absolutePos(new BlockPos(1, 2, 1));
+        level.setBlockAndUpdate(pos, Blocks.AIR.defaultBlockState());
+        var info = new StructureBlockInfo(BlockPos.ZERO, state, new CompoundTag());
+        var context = new MovementContext(level, info, vehicle);
+        context.position = Vec3.atCenterOf(pos);
+        for (int i = 0; i < 2; i++) {
+            slots.reads = 0;
+            FunnelMovementBehaviour.andesite().visitNewPosition(context, pos);
+            var drops = level.getEntitiesOfClass(ItemEntity.class, new AABB(pos));
+            test.assertTrue(drops.size() == 1 && drops.getFirst().getItem().getCount() == 1
+                    && slots.reads >= 50, "mounted funnel did not use native extraction");
+            drops.getFirst().discard();
+        }
+        test.assertTrue(slots.getStackInSlot(49).getCount() == 1, "mounted inventory count");
+        test.succeed();
+    }
+
+    @GameTest(template = "hopper_counter", batch = "vault_resize", timeoutTicks = 205)
+    public static void splitAndRebuildVault(GameTestHelper test) {
+        var level = test.getLevel();
+        var pos = test.absolutePos(new BlockPos(2, 2, 1));
+        var state = BuiltInRegistries.BLOCK.get(ResourceLocation.parse("create:item_vault")).defaultBlockState()
+                .setValue(BlockStateProperties.HORIZONTAL_AXIS, Direction.Axis.Z);
+        level.setBlockAndUpdate(pos, state);
+        level.setBlockAndUpdate(pos.south(), state);
+        var vault = (ItemVaultBlockEntity) level.getBlockEntity(pos);
+        int unit = vault.getInventoryOfBlock().getSlots();
+        // Manual extractions keep the actor deterministic while the real vault and funnel tick.
+        var io = attach(test, pos, Direction.EAST, false);
+        test.runAtTickTime(16, () -> {
+            io.findNewCapability();
+            var pair = (VersionedInventoryWrapper) io.getInventory();
+            test.assertTrue(pair.getSlots() == unit * 2, "two vault blocks did not join");
+            pair.setStackInSlot(unit + 1, IRON.copyWithCount(5));
+            test.assertTrue(io.extract(ExtractionCountMode.UPTO, 1).is(Items.IRON_INGOT), "second member hidden");
+            vault.getInventoryOfBlock().setStackInSlot(0, new ItemStack(Items.GOLD_INGOT));
+            test.assertTrue(io.extract(ExtractionCountMode.UPTO, 1).is(Items.GOLD_INGOT), "controller update missed");
+            test.assertTrue(io.extract(ExtractionCountMode.UPTO, 1).is(Items.IRON_INGOT), "second member stalled");
+            level.setBlockAndUpdate(pos.south(), Blocks.AIR.defaultBlockState());
+            vault.getInventoryOfBlock().setStackInSlot(0, new ItemStack(Items.DIAMOND));
+            test.assertTrue(io.extract(ExtractionCountMode.UPTO, 1).is(Items.DIAMOND), "stale prefix after split");
+        });
+        test.runAtTickTime(88, () -> {
+            test.assertTrue(io.getInventory().getSlots() == unit && io.extract(ExtractionCountMode.UPTO, 1).isEmpty(),
+                    "still exposed a disconnected member after rebind");
+            level.setBlockAndUpdate(pos.south(), state);
+        });
+        test.runAtTickTime(163, () -> {
+            var rebuilt = (VersionedInventoryWrapper) io.getInventory();
+            test.assertTrue(rebuilt.getSlots() == 2 * unit, "reassembled vault not visible");
+            rebuilt.setStackInSlot(unit, IRON.copyWithCount(3));
+            test.assertTrue(io.extract(ExtractionCountMode.EXACTLY, 3).getCount() == 3
+                    && io.extract(ExtractionCountMode.UPTO, 1).isEmpty(), "wrong post-rebuild quantity");
             test.succeed();
         });
     }

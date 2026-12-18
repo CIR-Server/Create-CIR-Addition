@@ -34,7 +34,10 @@ public abstract class MixinStockBridgeStorage {
         require = 1)
     private boolean cir$invalidateReservedStock(InventorySummary stock, ItemStack requested) {
         var cache = (StockBridgeSnapshotAccess) (Object) this$0;
-        if (!cache.cir$stockBridgeOptimizationEnabled()) return stock.erase(requested);
+        if (!cache.cir$stockBridgeOptimizationEnabled()) {
+            cache.cir$invalidateStockBridgeSnapshot();
+            return stock.erase(requested);
+        }
         boolean changed = StockBridgeDispatch.reserve(stock, requested, requested.getCount());
         if (changed) cache.cir$invalidateStockBridgeSnapshot();
         return changed;

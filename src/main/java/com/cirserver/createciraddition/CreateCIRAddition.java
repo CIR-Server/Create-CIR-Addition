@@ -1,5 +1,8 @@
 package com.cirserver.createciraddition;
 
+import net.neoforged.api.distmarker.Dist;
+import net.neoforged.fml.event.lifecycle.FMLLoadCompleteEvent;
+import net.neoforged.fml.loading.FMLEnvironment;
 import com.cirserver.createciraddition.config.CirConfig;
 import com.cirserver.createciraddition.config.ModuleManager;
 import com.cirserver.createciraddition.network.ClientNetworkHandler;
@@ -46,11 +49,19 @@ public class CreateCIRAddition {
       modEventBus.addListener(this::setup);
       modEventBus.addListener(this::registerPayloads);
       com.cirserver.createciraddition.i18n.CirLanguage.register(modEventBus);
-      net.neoforged.neoforge.common.NeoForge.EVENT_BUS.addListener(
-         com.cirserver.createciraddition.compat.CarpetNotice::onLogin);
       //Menutype
       com.cirserver.createciraddition.cleanup.ModMenuTypes.REGISTER.register(modEventBus);
-      LOGGER.info("Create CIR Addition v{}: Create-only build initialized.", VERSION);
+      if (FMLEnvironment.dist == Dist.DEDICATED_SERVER) {
+         modEventBus.addListener((FMLLoadCompleteEvent event) ->
+            LOGGER.info("""
+
+               ╔════ ═╦═ ╔═══╗    ╔═══╗ ╔══╕  ╔══╕  ═╦═ ══╦══ ═╦═ ╔═══╗ ║   ║
+               ║      ║  ║   ║    ║   ║ ║   ╲ ║   ╲  ║    ║    ║  ║   ║ ║╲  ║
+               ║      ║  ╠═╦═╝    ╠═══╣ ║   ║ ║   ║  ║    ║    ║  ║   ║ ║ ╲ ║
+               ║      ║  ║  ╲     ║   ║ ║   ╱ ║   ╱  ║    ║    ║  ║   ║ ║  ╲║
+               ╚════ ═╩═ ║   ╲    ║   ║ ╚══╛  ╚══╛  ═╩═   ║   ═╩═ ╚═══╝ ║   ║
+               Create CIR Addition v{} | Dedicated server | Initialization complete""", VERSION));
+      }
       LOGGER.info(
          "Create CIR Addition: Modules - Network: {}, Create: {}",
          ModuleManager.isEnabled("network"),

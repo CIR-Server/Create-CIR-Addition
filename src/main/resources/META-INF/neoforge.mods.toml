@@ -12,11 +12,13 @@
 modLoader="javafml"
 loaderVersion="@loader_version_range@"
 license="@mod_license@"
+issueTrackerURL="https://github.com/CIR-Server/Create-CIR-Addition/issues"
 
 [[mods]]
 modId="@mod_id@"
 version="@mod_version@"
 displayName="@mod_name@"
+displayURL="https://github.com/CIR-Server/Create-CIR-Addition"
 logoFile="logo.png"
 authors="@mod_authors@"
 description="@mod_description@"
@@ -50,7 +52,7 @@ description="@mod_description@"
 [[dependencies.@mod_id@]]
     modId="neoforge_carpet"
     type="required"
-    versionRange="[1.2.0-rc1,)"
+    versionRange="[1.2.0,)"
     ordering="AFTER"
     side="SERVER"
 

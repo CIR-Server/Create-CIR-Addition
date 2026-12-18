@@ -26,8 +26,26 @@ public class CirMixinPlugin implements IMixinConfigPlugin {
 
     @Override
     public boolean shouldApplyMixin(String targetClassName, String mixinClassName) {
+        if (mixinClassName.endsWith(".MixinBulkFermenterInventory")) {
+            String cdg = modVersion("createdieselgenerators");
+            return "6.0.10".equals(modVersion("create"))
+                    && ("1.21.1-1.3.15".equals(cdg) || "1.21.1-1.3.16".equals(cdg));
+        }
+        if (mixinClassName.endsWith(".MixinBeltBlockEntity") || mixinClassName.endsWith(".MixinBeltInventory")
+                || mixinClassName.endsWith(".MixinFunnelBlockEntity") || mixinClassName.endsWith(".MixinFunnelExtraction")
+                || mixinClassName.endsWith(".MixinFunnelSource") || mixinClassName.endsWith(".MixinVaultFunnelInvalidation")
+                || mixinClassName.endsWith(".MixinPumpIdle")) {
+            // These patches depend on the exact order of the last operations in tick/extract.
+            return "6.0.10".equals(modVersion("create"));
+        }
         if (mixinClassName.startsWith("com.cirserver.createciraddition.mixin.profile.Sable")) {
             return modVersion("sable") != null;
+        }
+        if (mixinClassName.endsWith(".MixinStockBridgePlan") || mixinClassName.endsWith(".MixinStockBridgeRequests")
+                || mixinClassName.endsWith(".MixinStockBridgeNative") || mixinClassName.endsWith(".MixinStockBridgePanel")
+                || mixinClassName.endsWith(".MixinStockBridgeInventory")) {
+            return "6.0.10".equals(modVersion("create")) && CompatibilityPatches.enableStockBridge(
+                    modVersion("createstockbridge"), true, modVersion("ae2") != null);
         }
         if (mixinClassName.endsWith(".MixinStockBridgeBlockEntity") || mixinClassName.endsWith(".MixinStockBridgeStorage")) {
             String version = modVersion("createstockbridge");

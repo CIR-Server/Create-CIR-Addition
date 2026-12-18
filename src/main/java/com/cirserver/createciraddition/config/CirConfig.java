@@ -37,6 +37,11 @@ public class CirConfig {
       "Delay before the first retry in milliseconds. The second delay is twice as long."
    ).defineInRange("authBackoffMs", 500, 100, 2000);
    public static final BooleanValue CREATE_ENABLED = BUILDER.comment("Enable Create mod optimization module").define("create", true);
+   public static final BooleanValue STOCK_BRIDGE_PREFER_NEARBY = BUILDER.comment(
+      "Prefer local Create stock over a remote ME bridge in the same logistics network.",
+      "Only the requester chunk and its four side neighbours qualify. No chunk loading.",
+      "Change at runtime with /cir stockBridgePreferNearby true|false."
+   ).define("stockBridgePreferNearby", false);
    public static final BooleanValue STOCK_BRIDGE_OPTIMIZATION = BUILDER.comment(
       "Optimize Create Stock Bridge 0.2.0 inventory snapshots and skip unchanged poll remounts.",
       "Server worlds only. Keeps the 20-tick poll and subtracts only the requested quantity on reservations."

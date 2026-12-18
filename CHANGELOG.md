@@ -1,5 +1,23 @@
 # Changelog
 
+## 3.6.0 (2026-12-19)
+
+### English
+
+**Minecraft 1.21.1 · Create 6.0.x · Java 21**
+
+- Dedicated servers require **NeoForge Carpet 1.2.0 stable or later**. Carpet stays optional on clients. CIR keeps network protocol `3.5.5`.
+- Static funnels reuse empty-slot checks on supported inventories. Moving funnels keep Create’s normal behavior. Reduced idle work for belts, pumps and Stock Bridge.
+- `/cir stockBridgePreferNearby true` prefers eligible sources in the same chunk or four adjacent chunks. Off by default. Redstone priority and request modes still apply.
+- Added Website and Issues links to the mod menu, a dedicated server startup banner and version status. Removed the duplicate Carpet login notice.
+
+### 中文
+
+- 专用服要求 **NeoForge Carpet 1.2.0 正式版或更高版本**，客户端可选，CIR 沿用 `3.5.5` 网络通道。
+- 静态漏斗在支持的库存上复用空槽检查，动态结构漏斗沿用机械动力逻辑。减少传送带、泵和物流桥的空闲计算。
+- `/cir stockBridgePreferNearby true` 优先选用本区块及东南西北相邻区块内符合条件的货源。默认关闭，保留红石优先级和请求模式。
+- 补全模组菜单的“网站”和“问题”链接。专用服加载后显示 CIR ADDITION 大字、版本和状态，移除重复的 Carpet 进服提示。
+
 ## 3.5.5
 
 ### English
