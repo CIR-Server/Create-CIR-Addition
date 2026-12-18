@@ -58,7 +58,9 @@ repositories {
 }
 
 dependencies {
-    // Optional compile-time APIs for Boss Guard, the perfect-item policy, and Stock Bridge.
+    compileOnly 'io.github.llamalad7:mixinextras-common:0.5.5'
+    compileOnly 'net.createmod.ponder:ponder-neoforge:1.0.82+mc1.21.1'
+    // Optional compile-time APIs for the perfect-item policy and Stock Bridge.
     // Runtime activation is gated; these JARs are never bundled or made required.
     // Example: -Pcir_optional_mods_dir=D:/Minecraft/.minecraft/versions/CIR-MODPACK-v4.1/mods
     if (providers.gradleProperty('cir_optional_mods_dir').isPresent()) {

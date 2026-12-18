@@ -44,6 +44,10 @@ $jars.Add($ClientJar)
 $jars.Add($MinecraftJar)
 $jars.Add($UniversalJar)
 $jars.Add($MixinExtras)
+# The Create ticker exposes a Ponder interface through SmartBlockEntity.
+$CreateJar = Join-Path $Mods "create-1.21.1-6.0.10.jar"
+$Ponder = Ensure-Extracted $CreateJar "META-INF/jarjar/ponder-neoforge-1.0.82+mc1.21.1.jar" "ponder-neoforge-1.0.82+mc1.21.1.jar"
+$jars.Add($Ponder)
 
 $version = Get-Content $VersionJson -Raw | ConvertFrom-Json
 foreach ($lib in $version.libraries) {
@@ -70,7 +74,7 @@ foreach ($lib in $version.libraries) {
 # SKIP names with spaces / CJK brackets: javac's @argfile cannot reliably carry them.
 # Copies of the mods we actually need live in $ExtraLibs under clean names.
 Get-ChildItem -Path $Mods -Filter "*.jar" -File -ErrorAction SilentlyContinue |
-    Where-Object { $_.Name -notmatch ' ' } | ForEach-Object { $jars.Add($_.FullName) }
+    Where-Object { $_.Name -notmatch ' ' -and $_.Name -notlike 'create_cir_addition-*.jar' } | ForEach-Object { $jars.Add($_.FullName) }
 # extra compile-only libs (zstd-jni used by network compression)
 if (Test-Path $ExtraLibs) {
     Get-ChildItem -Path $ExtraLibs -Filter "*.jar" -File -ErrorAction SilentlyContinue | ForEach-Object { $jars.Add($_.FullName) }

@@ -19,17 +19,21 @@
         "MixinPressingBehaviour",
         "MixinThroughputDetectionMonitorPart",
         "MixinNetworkComponentNegotiator",
-        "MixinCeiGemCutting",
         "MixinPerfectItemName",
-        "MixinExecutingAffix",
-        "MixinBossFinalDamage",
         "MixinStockBridgeBlockEntity",
-        "MixinStockBridgeStorage"
+        "MixinStockBridgeStorage",
+        "profile.CreateMachineProfileMixin",
+        "profile.CreateKineticProfileMixin",
+        "profile.CreateContraptionProfileMixin",
+        "profile.ForcedTicketOwnerAccess",
+        "profile.SableStructureProfileMixin",
+        "profile.SableSolverProfileMixin"
     ],
     "client": [
-        "MixinRollingGateWindow"
+        "MixinRollingGateWindow",
+        "MixinDynamicTexture"
     ],
-    "server": [],
+    "server": ["MixinLoginAuthenticator"],
     "injectors": {
         "defaultRequire": 0
     }

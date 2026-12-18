@@ -43,9 +43,16 @@ description="@mod_description@"
 [[dependencies.@mod_id@]]
     modId="create"
     type="required"
-    versionRange="[6.0.0,7.0)"
+    versionRange="[6.0.0,6.1.0-alpha)"
     ordering="AFTER"
     side="BOTH"
+
+[[dependencies.@mod_id@]]
+    modId="neoforge_carpet"
+    type="required"
+    versionRange="[1.2.0-rc1,)"
+    ordering="AFTER"
+    side="SERVER"
 
 # AE2 是可选依赖：装了才启用量子环数量限制，没装则整个功能跳过
 # （CirMixinPlugin 会在 mixin 加载阶段检查，不装就不加载 MixinQuantumBridge）。

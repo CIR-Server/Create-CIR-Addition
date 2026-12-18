@@ -34,12 +34,14 @@ import org.apache.logging.log4j.Logger;
 @Mod("create_cir_addition")
 public class CreateCIRAddition {
    public static final String MOD_ID = "create_cir_addition";
-   public static final String VERSION = "3.5.1";
-   // This server-only optimization adds no packets or schema changes.
-   public static final String NETWORK_VERSION = "3.5.0";
+   // Filled from the mod container in the constructor so it can never drift from the toml version.
+   public static String VERSION = "dev";
+   // Both sides negotiate this version for the required CIR payloads.
+   public static final String NETWORK_VERSION = "3.5.5";
    public static final Logger LOGGER = LogManager.getLogger();
 
    public CreateCIRAddition(IEventBus modEventBus, ModContainer modContainer) {
+      VERSION = modContainer.getModInfo().getVersion().toString();
       modContainer.registerConfig(Type.COMMON, CirConfig.SPEC, "create_cir_addition.toml");
       modEventBus.addListener(this::setup);
       modEventBus.addListener(this::registerPayloads);
@@ -57,7 +59,6 @@ public class CreateCIRAddition {
    }
 
    private void setup(FMLCommonSetupEvent event) {
-      event.enqueueWork(com.cirserver.createciraddition.boss.BossCombatHandler::register);
       LOGGER.info("Create CIR Addition: Core Logic Ready. Targeting NeoForge 1.21.1 + Create 6.x");
    }
 
@@ -110,8 +111,7 @@ public class CreateCIRAddition {
          // 垃圾桶同步：服务端打开界面时把桶内物品发给客户端。
          // 不加这个的话，专用服务器上客户端看不到桶里的东西，点一下就关窗。
          //
-         // Keep this auxiliary channel optional. Required CIR channels negotiate
-         // protocol 3.5.0 and accept only 3.5.0 peers.
+         // Trash-bin sync is optional. Required payloads still negotiate NETWORK_VERSION.
          registrar.optional().playToClient(
             com.cirserver.createciraddition.network.TrashBinSyncPayload.TYPE,
             com.cirserver.createciraddition.network.TrashBinSyncPayload.STREAM_CODEC,

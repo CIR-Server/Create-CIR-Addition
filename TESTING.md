@@ -35,3 +35,23 @@ Runtime acceptance: start the previously hanging client, confirm the version-gat
 The repaired client loaded MixinRollingGateWindow at 20:54:56, registered CIR payload handlers at 20:55:24, started an integrated server at 20:55:52, and applied MixinNetworkComponentNegotiator at 20:55:59. The player entered the world successfully. The user then confirmed that placing/configuring the ThroughputQuest monitor produced correct counts and rendering. Startup, world entry, protocol 3.4.8 local connection and the reported ThroughputQuest reproduction now pass.
 
 Dedicated-server startup, live protocol 3.4.7 client compatibility, and the full optional-mod/version runtime matrix have not been performed. No remote deployment has occurred. GitHub release v3.4.8 was subsequently published at the user's request with these validation limits documented in its release notes.
+
+## 3.5.5 session verification
+
+After running the local packaging harness, run the offline checks with JDK 21.
+
+```powershell
+.\tools\session-regression\check.ps1 -JdkHome 'C:\Program Files\Java\jdk-21'
+```
+
+The script reads the compile harness classpath from `build/compile-cache/classpath.txt` and the packaged 3.5.5 JAR. Use `-GameJar`, `-ModJar` or `-ClasspathFile` to override paths. Tests live outside the shipped source set and make no network requests.
+
+- SessionRegression injects temporary failures, invalid sessions, delayed results, cancellation and worker saturation. Only a profile returned by the original verifier may succeed.
+- LoginMixinCheck applies the packaged server entry with Sponge Mixin and MixinExtras to the actual 1.21.1 login worker. It checks the call counts and verifies the resulting methods with ASM. A separate client run must leave the worker untouched.
+- On an isolated dedicated server with Create 6.0.x, NeoForge Carpet 1.2.0-rc1 or later and a matching CIR 3.5.5 client, verify online login, a rejected invalid session, and the original behavior with `authRetryEnabled=false`. These are separate live tests. The isolated transformer does not run the full mod list.
+
+## 3.5.5 Carpet compatibility and Create diagnostics
+
+- Tested the release JAR on NeoForge 21.1.267 with Create 6.0.10. Carpet 1.2.0-rc1 and 1.2.0-rc2 each passed four diagnostics GameTests. The RC2 run included Sable, Create Aeronautics and Power Loader.
+- The dedicated server rejected Carpet 1.2.0beta and a missing Carpet installation. The Maven range also accepts 1.2.0-rc3, 1.2.0-rc10, 1.2.0-rc100 and 1.2.0 stable.
+- Run `/profile create 200` while a machine is active, then check the report for timings and coordinates. Use `/profile create chunkloads minecraft:overworld` to inspect overlapping tickets separately.

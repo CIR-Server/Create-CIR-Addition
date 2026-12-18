@@ -21,11 +21,31 @@ import java.util.List;
 public class CirConfig {
    private static final Builder BUILDER = new Builder();
    public static final BooleanValue NETWORK_ENABLED = BUILDER.comment("Enable network optimization module").define("network", true);
+   // Dedicated server login only. Independent of the packet compression switch.
+   public static final BooleanValue AUTH_RETRY_ENABLED = BUILDER.comment(
+      "Bound online-mode session checks and retry temporary service outages on dedicated servers.",
+      "False restores the original, single authlib call. Never permits unverified logins."
+   ).define("authRetryEnabled", true);
+   public static final IntValue AUTH_TIMEOUT_MS = BUILDER.comment(
+      "Total session verification deadline in milliseconds, including retries and delays.",
+      "Authlib keeps its own socket timeouts. Does not change other HTTP calls."
+   ).defineInRange("authTimeoutMs", 15000, 5000, 20000);
+   public static final IntValue AUTH_RETRIES = BUILDER.comment(
+      "Maximum extra attempts after temporary service failures. Invalid sessions never retry."
+   ).defineInRange("authRetries", 1, 0, 2);
+   public static final IntValue AUTH_BACKOFF_MS = BUILDER.comment(
+      "Delay before the first retry in milliseconds. The second delay is twice as long."
+   ).defineInRange("authBackoffMs", 500, 100, 2000);
    public static final BooleanValue CREATE_ENABLED = BUILDER.comment("Enable Create mod optimization module").define("create", true);
    public static final BooleanValue STOCK_BRIDGE_OPTIMIZATION = BUILDER.comment(
       "Optimize Create Stock Bridge 0.2.0 inventory snapshots and skip unchanged poll remounts.",
-      "Server worlds only. Requires Create and AE2. Keeps the upstream 20-tick refresh and reservation behavior."
+      "Server worlds only. Keeps the 20-tick poll and subtracts only the requested quantity on reservations."
    ).define("stockBridgeOptimization", true);
+   public static final IntValue STOCK_BRIDGE_BATCH_MAX_WAIT = BUILDER.comment(
+      "AE2 requests from Create: coalesce identical items until full or quiet for 8 ticks.",
+      "Maximum age in ticks before the next 20-tick poll must try sending. 0 restores native dispatch.",
+      "Requires stockBridgeOptimization, Create 6.0.10 and Stock Bridge 0.2.0."
+   ).defineInRange("stockBridgeBatchMaxWaitTicks", 200, 0, 1200);
    public static final IntValue COMPRESSION_THRESHOLD = BUILDER.comment("Minimum packet size (bytes) to compress").defineInRange("threshold", 1024, 256, 65536);
    public static final IntValue ZSTD_THRESHOLD = BUILDER.comment("Minimum packet size (bytes) to use Zstd instead of LZ4")
       .defineInRange("zstdThreshold", 51200, 10240, 262144);
@@ -110,36 +130,6 @@ public class CirConfig {
          "with a half-registered ring table."
       )
       .define("quantumLimiterEnabled", true);
-   // ---- AE2 发电机运行时调节（仅当 AE2 已安装时生效）----
-   // 下面 6 个键只是给 /cir ae2generator 用的快照存储，玩家不需要手动改。
-   // 之所以要存快照：档位是相对“切档之前的值”算的，而不是相对 AE2 的出厂默认值，
-   // 这样服主自己调过 ae2-common.toml 之后切档不会把他的手调数值冲掉。
-   public static final BooleanValue AE2_RESONANCE_SNAPSHOT_VALID = BUILDER.comment(
-         "Internal. Whether ae2ResonanceRateSnapshot holds a real captured value.",
-         "Written automatically by /cir ae2generator crystalresonance false. Do not edit by hand."
-      )
-      .define("ae2ResonanceSnapshotValid", false);
-   public static final DoubleValue AE2_RESONANCE_RATE_SNAPSHOT = BUILDER.comment(
-         "Internal. AE2 crystalResonanceGeneratorRate captured before the generator was switched off."
-      )
-      .defineInRange("ae2ResonanceRateSnapshot", 20.0, 0.0, 1000000.0);
-   public static final BooleanValue AE2_VIBRATION_SNAPSHOT_VALID = BUILDER.comment(
-         "Internal. Whether the ae2Vibration*Snapshot entries hold a real captured value.",
-         "Written automatically by /cir ae2generator vibrationchamber low|boost. Do not edit by hand."
-      )
-      .define("ae2VibrationSnapshotValid", false);
-   public static final DoubleValue AE2_VIBRATION_BASE_SNAPSHOT = BUILDER.comment(
-         "Internal. AE2 vibrationChamber.baseEnergyPerFuelTick captured on the first tier change."
-      )
-      .defineInRange("ae2VibrationBaseSnapshot", 5.0, 0.1, 1000.0);
-   public static final IntValue AE2_VIBRATION_MIN_SNAPSHOT = BUILDER.comment(
-         "Internal. AE2 vibrationChamber.minEnergyPerGameTick captured on the first tier change."
-      )
-      .defineInRange("ae2VibrationMinSnapshot", 4, 0, 1000);
-   public static final IntValue AE2_VIBRATION_MAX_SNAPSHOT = BUILDER.comment(
-         "Internal. AE2 vibrationChamber.baseMaxEnergyPerGameTick captured on the first tier change."
-      )
-      .defineInRange("ae2VibrationMaxSnapshot", 40, 1, 1000);
    // ---- PERFECT 彩虹名字的物品列表 ----
    // 默认留空：物品 ID 不写死在代码里，由服主/玩家自己填（形如 "namespace:path"）。
    // 列表为空时，玩家登录会在聊天栏收到一条提示，提醒去配置文件编辑。
@@ -158,43 +148,6 @@ public class CirConfig {
           () -> "minecraft:stone",
           o -> o instanceof String
        );
-   // ---- CEI 宝石切割机限制 ----
-   // 语义：输入宝石处于该纯度时，是否允许用切割机升阶。
-   // 对应关系（输入纯度 → 产出）：
-   //   cracked   碎裂   → chipped   开裂
-   //   chipped   开裂   → flawed    有瑕
-   //   flawed    有瑕   → normal    正常
-   //   normal    正常   → flawless  无瑕
-   //   flawless  无瑕   → perfect   完美
-   //   perfect   完美   → 无更高阶，写了也没用
-   // 只在 Apotheosis + 附魔工业（CEI）同时安装时生效。
-   // 注意：截的是服务端判定，改完必须重启游戏；/reload 不会刷新。
-   public static final BooleanValue GEM_CUT_ALLOW_CRACKED = BUILDER.comment(
-          "Allow cutting a CRACKED gem on the CEI gem cutter (cracked -> chipped).",
-          "Only active when Apotheosis and Create Enchantment Industry are both installed.",
-          "Read once at startup - a full restart is required."
-       )
-       .define("gemCutAllowCracked", true);
-   public static final BooleanValue GEM_CUT_ALLOW_CHIPPED = BUILDER.comment(
-          "Allow cutting a CHIPPED gem on the CEI gem cutter (chipped -> flawed)."
-       )
-       .define("gemCutAllowChipped", true);
-   public static final BooleanValue GEM_CUT_ALLOW_FLAWED = BUILDER.comment(
-          "Allow cutting a FLAWED gem on the CEI gem cutter (flawed -> normal)."
-       )
-       .define("gemCutAllowFlawed", false);
-   public static final BooleanValue GEM_CUT_ALLOW_NORMAL = BUILDER.comment(
-          "Allow cutting a NORMAL gem on the CEI gem cutter (normal -> flawless)."
-       )
-       .define("gemCutAllowNormal", false);
-   public static final BooleanValue GEM_CUT_ALLOW_FLAWLESS = BUILDER.comment(
-          "Allow cutting a FLAWLESS gem on the CEI gem cutter (flawless -> perfect)."
-       )
-       .define("gemCutAllowFlawless", false);
-   public static final BooleanValue GEM_CUT_ALLOW_PERFECT = BUILDER.comment(
-          "Allow cutting a PERFECT gem on the CEI gem cutter. There is no tier above it."
-       )
-       .define("gemCutAllowPerfect", false);
    public static final ModConfigSpec SPEC = BUILDER.build();
 
    /** 配置文件对象，onLoad 时拿到，用于让 /cir 指令写回磁盘 */

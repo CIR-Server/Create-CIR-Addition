@@ -2,7 +2,7 @@
 
 [![Minecraft](https://img.shields.io/badge/Minecraft-1.21.1-green)](https://www.minecraft.net/)
 [![NeoForge](https://img.shields.io/badge/NeoForge-21.1%2B-orange)](https://neoforged.net/)
-[![Create](https://img.shields.io/badge/Create-6.x-blue)](https://modrinth.com/mod/create)
+[![Create](https://img.shields.io/badge/Create-6.0.x-blue)](https://modrinth.com/mod/create)
 [![License: CC BY-SA 4.0](https://img.shields.io/badge/License-CC%20BY--SA%204.0-lightgrey)](https://creativecommons.org/licenses/by-sa/4.0/)
 
 面向机械动力整合包和服务器，提供**性能优化、兼容修复、管理工具与可配置的模组联动**。
@@ -17,8 +17,8 @@ Tap to watch introduction video in **English**: https://youtu.be/kJ3f6Zn2YAQ
 
 支持简体中文、繁体中文与英文 / Available in Simplified Chinese, Traditional Chinese and English.
 
-Boss Guard will be moved to new mod in 3.6.x versions.
-BOSS血量保护模块将在3.6.x版本被移动至新模组
+Boss Guard is available in NeoForge Carpet through `/carpet apotheosis bossGuard`. The previous CIR implementation is archived.
+Boss Guard 由 NeoForge Carpet 的 `/carpet apotheosis bossGuard` 接管。旧 CIR 实现已归档。
 
 ---
 
@@ -75,6 +75,12 @@ java.lang.IllegalArgumentException: Empty stacks are not allowed
 **仅当 Create 版本严格等于 `6.0.10` 时启用。** 其他 Create 版本自动跳过该修复，不影响上一节中的其他优化。该项最初加入于 3.4.7fix，在 3.4.8 起加入版本检测；上游修复后可移除这一临时补丁。
 
 ## 新增功能
+
+### 正版登录验证重试
+
+专用服向 Mojang 验证玩家身份时，如果验证服务临时不可用，默认等待半秒再试一次。首次查询、等待和重试合计最多 15 秒。遇到无效会话会直接拒绝登录。服务器不会复用历史身份、缓存验证结果或自动切换离线模式。
+
+该功能只处理登录时的 `hasJoinedServer` 调用。它沿用原版验证服务和参数，不改变客户端登录、其他模组的网络请求或 Authlib 自身的连接和读取超时。若两次请求都失败，玩家仍会看到原版错误提示。
 
 ### MSPT 预警
 
@@ -178,63 +184,15 @@ java.lang.IllegalArgumentException: Empty stacks are not allowed
 
 P.S. 为防止玩家使用活塞，实体方块化等方式绕开方块放置检测创建量子环，本mod采用的方案为检测到量子环成型（未被加载的量子环被加载时也会被判定为多方块成型）后对照已被扫描的量子环清单决定该量子环是否触发提示或拆除。
 
-#### 发电机调节
+#### AE2 发电机调节迁移
 
-> 需要 AE2。没装的话指令会提示「未检测到 AE2」，其他功能不受影响。
+从 CIR 3.5.5 起，使用 NeoForge Carpet 1.2.0-rc1 或更新版本的 [/carpet ae2 generators](https://github.com/CIR-Server/NeoForge-Carpet#rules-ae2) 管理水晶谐振发电机和谐振仓。
 
-AE2 自带两个能给 ME 网络发电的方块。本模组提供运行时调节，不用改 `ae2-common.toml`，也不用重启：
+升级前请备份 `config/create_cir_addition.toml`。如果旧版已保存发电基准，可将对应的快照键复制到 `<世界>/serverconfig/neoforge_carpet-ae2.toml` 的 `[ae2]` 段。去掉键名开头的 `ae2` 并将下一字母改成小写。例如 `ae2VibrationSnapshotValid` 对应 `vibrationSnapshotValid`。如果 Carpet 已有有效的快照，保留它。AE2 的 `config/ae2-common.toml` 仍保存当前发电参数。
 
-| 方块 | 中文名 | 调节方式 |
-|---|---|---|
-| `ae2:crystal_resonance_generator` | 水晶谐振发电机 | 开 / 关 |
-| `ae2:vibration_chamber` | 谐振仓 | 三档：`low` / `normal` / `boost` |
+### 彩虹物品名称
 
-**谐振仓三档**以「切档前的值」为基准整体缩放：
-
-| 档位 | 燃料系数 | 下限 AE/t | 上限 AE/t |
-|---|---|---|---|
-| `low` | ×1/4 | ×1/4 | ×1/4 |
-| `normal` | ×1 | ×1 | ×1 |
-| `boost` | ×4 | ×4 | ×4 |
-
-以 AE2 默认的 5 / 4 / 40 为例，三档分别是 **1.25 / 1 / 10**、**5 / 4 / 40**、**20 / 16 / 160**。
-
-基准会在第一次切档时快照进 `create_cir_addition.toml`（`ae2Vibration*Snapshot` 相关项）。所以如果手动把 `ae2-common.toml` 调成 10 / 8 / 80，`normal` 恢复的是对应文件的值，不会被恢复为 AE2 默认设置。
-
-**切完立即生效，包括已放置的机器。** AE2 把这三项缓存在方块实体的 `final` 字段里，构造之后再也不看配置；本mod会逐个顶掉该缓存，聊天栏会提示当前同步数量。
-
-**谐振仓参数无法设置为零。** AE2 自身下限是 `baseEnergyPerFuelTick ≥ 0.1`、`maxEnergyPerGameTick ≥ 1`，`low` 只是压到 1/4，不是关闭。需要完全禁用只能靠删配方或拦截交互。
-
-> 数值写于 AE2 的 `ae2-common.toml` ，所以这条调节是**全局**的 —— 一台机器切档，全服所有谐振仓都会更新配置。
-
-### BOSS 防秒杀保护（需要 Apotheosis）
-
-仅在安装 **Apotheosis** 时启用，缺少该模组时整套功能不注册。
-
-| 规则 | 行为 |
-|---|---|
-| 单次伤害上限 | 不超过最大生命 × 50% |
-| 低血量保护 | 低于半血时，将真实扣血限制在按当前生命比例与分组下限计算的区间；原始伤害 ≤15 的攻击跳过此规则 |
-| 过量反制 | 单次伤害超过最大生命时取消伤害，扣掉当前血量一半并进入狂暴 |
-| 半血强制 | 首次会从半血以上降至 50% 或以下时，先把实际扣血截断到恰好半血，再回复 40 / 60 / 80 并进入火焰狂暴 |
-| 爆发狂暴 | 玩家单次伤害 > 100 触发 |
-
-默认保护原版、灾变与暮色森林的指定 BOSS；按 `minecraft`、`cataclysm`、`twilightforest` 分组，未安装对应模组时跳过该组。
-
-默认低血量比例为当前生命的 10%，分组下限为 15（原版 BOSS 为 20），在护甲、抗性、附魔和吸收之后处理；弱输入不会被抬高，原本不致命的攻击也不会仅因下限补足而击杀。半血阶段每只 BOSS 只触发一次，优先于已有狂暴免伤、冷却及其他爆发规则。回血量按初始最大生命分为 40 / 60 / 80，回血后生命可以高于 50%。
-
-狂暴持续 10 秒，期间免疫一切伤害、攻击力 +10；结束后冷却 20 秒。粒子按触发时机区分颜色：半血阶段为火焰，其余为绿色。
-
-处决拦截：神化的处决词缀对受保护 Boss 无效，拦截发生在图腾检查和死亡音效之前。同一玩家被拦 5 次后，移除其主手武器的处决词条并全服播报。
-
-管理员 `/kill` 与 `generic_kill` 始终放行。
-
-### 宝石切割与物品名称联动
-
-- **宝石切割器**：需要神化（Apotheosis）与机械动力：附魔工业（Create Enchantment Industry）。按输入宝石的纯度决定是否允许切割升阶；默认允许“碎裂 → 开裂 → 有瑕”，不再允许从有瑕继续切割到更高纯度。
 - **彩虹名称**：需要 Apotheosis 与 KubeJS。可在配置的 `perfectRainbowItems` 列表中指定物品，让名称使用神化的 PERFECT 彩虹颜色；默认列表为空，目标物品不存在或取色失败时保留原名称。
-
-本模组只提供切割限制和名称显示，不附带 CIR 整合包的 KubeJS 宝石配方；需要其他升级路线时应自行编写配方。
 
 ### 其他模组兼容性修复
 
@@ -247,20 +205,19 @@ AE2 自带两个能给 ME 网络发电的方块。本模组提供运行时调节
 
 ThroughputQuest 补丁用 AE2 公开 getter 替换已移除的 AdvancedAE 私有访问器调用，不需要修改第三方 JAR，也不整体替换其他版本的模组逻辑。
 
-#### 库存桥接优化（3.5.0fix）
+#### 库存桥接优化
 
-仅当 Create: AE2 Stock Bridge（`createstockbridge`）版本严格为 **0.2.0**，且安装 Create 与 AE2 时启用。
+需要 Create: AE2 Stock Bridge（`createstockbridge`）**0.2.0**、Create 和 AE2。每台桥接器独立缓存库存，跳过无变化的重新挂载。预约物品只扣除实际预约数量。
 
-- 为每个桥接器缓存远程物品键，真实预约扣减后使缓存失效。
-- 库存轮询结果未变化时，跳过重复重新挂载。
-- 保留上游 20 tick 轮询、请求处理，以及优先级和在线状态变化触发的重新挂载。
-- 同时遵循 `stockBridgeOptimization` 与 `create` 配置开关。
+- 使用 **Create 6.0.10** 时，AE2 连续从 Create 仓库请求的相同物品会合并发货。桥接器每 20 刻检查一次，装满一包、连续 8 刻没有新请求或达到等待上限即可发货。普通物品每包最多 9 组。
+- 缺货、打包机拥堵时保留未发数量。不同货源、物品组件或包裹容量限制仍可能导致拆包。
+- 保留 Create 红石请求器的“允许发送多次”和“必须一次发送全部”。一次发齐的订单可以包含多个包裹。
 
-**这项修复仅需服务端更新，已有 3.5.0 客户端可继续使用；客户端仍须安装 CIR Addition。** 该修复已完成实机验证，并通过编译及离线缓存、字节码、协议与 BOSS 回归检查。库存桥接优化自 3.5.0fix 加入。
+详见[验证结果和适用范围](docs/StockBridge-3.5.5.md)。双端均需 CIR 通道 `3.5.5`。
 
 ## 注册指令
 
-所有命令在 `/cir` 下。
+管理指令位于 `/cir`，机械动力耗时和区块票据查询位于 `/profile create`。
 
 > **3.4.6 起所有命令改为驼峰命名**，旧名（`forcecleanup`、`trashbin`、`redstonelinkoptimization` 等）不再可用。
 
@@ -268,6 +225,8 @@ ThroughputQuest 补丁用 AE2 公开 getter 替换已移除的 AdvancedAE 私有
 |---|---|---|
 | `/cir setHome <x> <y> <z>` | 4 | 设置主基地（固定落在主世界） |
 | `/cir home` | 0 | 查看当前基地坐标（**所有玩家可用**） |
+| `/profile create [ticks]` | 2 | 按维度和坐标报告机械动力动力传播、方块实体、动态结构及 Sable 的耗时。默认 100 刻，可设为 20–1200 刻。 |
+| `/profile create chunkloads [维度]` | 2 | 按维度查看直接持票的区块数、重叠热点和来源。可识别 Power Loader 列车及 Sable 结构。 |
 | `/cir quantum scan` | 4 | 扫描当前维度已加载区域，把现有量子环补登记进表 |
 | `/cir cleanup` | 4 | 立即清理地面掉落物（旗帜、潜影盒、附魔物品会跳过） |
 | `/cir forceCleanup` | 4 | 强制清扫：倒计时后清空所有掉落物，不进垃圾桶 |
@@ -275,10 +234,12 @@ ThroughputQuest 补丁用 AE2 公开 getter 替换已移除的 AdvancedAE 私有
 | `/cir giftCode` | 0 | 打开兑换码界面（**所有玩家可用**） |
 | `/cir manageGiftCode` | 4 | 打开兑换码管理界面 |
 | `/cir redstoneLinkOptimization <true\|false>` | 4 | 热切换红石终端优化 |
-| `/cir ae2Generator` | 4 | 查看两个 AE2 发电方块的当前状态 |
-| `/cir ae2Generator crystalResonance <true\|false>` | 4 | 开关水晶谐振发电机 |
-| `/cir ae2Generator vibrationChamber <low\|normal\|boost>` | 4 | 切换谐振仓档位（Tab 补全） |
-| `/cir bossguard reload` | 2 | 重新加载 BOSS 保护配置；新配置有误时继续使用原配置 |
+
+机器运转时执行 `/profile create 200`。在 20 TPS 下，约 10 秒后聊天栏会列出每组总耗时最高的 5 项。优先看每刻毫秒数，偶发卡顿看单次峰值。`/profile create chunkloads minecraft:overworld` 会立即列出主世界的强加载来源与重叠区块。
+
+单个 Sable 结构的 Java tick 按世界坐标显示。Rapier 求解按整维度统计。各组为包含式耗时，同一段工作可能出现在多个分组。安装 Carpet 时，其 `/profile` 根命令权限也适用。
+
+强加载查询默认汇总各维度的直接票据。同一来源以两种运算模式持有同一区块时只计一次。查询覆盖原版 `/forceload`、NeoForge 持久票据和 Sable 的物理保活票据。
 
 ## 配置文件
 
@@ -290,6 +251,17 @@ ThroughputQuest 补丁用 AE2 公开 getter 替换已移除的 AdvancedAE 私有
 network = true    # 网络压缩
 create  = true    # Create 优化 mixin 总开关
 ```
+
+### 正版验证（专用服）
+
+| 配置项 | 默认值 | 作用 |
+|---|---|---|
+| `authRetryEnabled` | `true` | 关闭后恢复原版单次验证，停用本模组的总时限和重试 |
+| `authTimeoutMs` | `15000` | 整次验证时限，可设 5000 至 20000 毫秒 |
+| `authRetries` | `1` | 最多额外请求 0 至 2 次，设为 0 时仍保留总时限 |
+| `authBackoffMs` | `500` | 首次重试前等待 100 至 2000 毫秒。第二次等待为此值的两倍 |
+
+配置在每次新登录时读取，与网络压缩开关独立。验证任务最多并行 32 个，超出时拒绝本次验证。临时不可用和部分 5xx 错误可以重试。返回空会话、断线、超时或线程中断后不再重试。日志只记录尝试序号、用时、可用的 HTTP 状态和重试决定，不记录验证请求内容。
 
 ### 性能
 
@@ -337,66 +309,23 @@ quantumLimiterEnabled = true    # 总开关，改这个必须重启
 >
 > 要改必须重启游戏。
 
-### Boss 防爆发保护
-
-独立配置文件：`config/create_cir_addition-boss-guard.json`
-
-```jsonc
-{
-  "bossGroups": [
-    {
-      "mod": "cataclysm",
-      "bossList": ["cataclysm:ignis", "..."],
-      "lowHealthDamageRatio": 0.10,
-      "lowHealthMinDamage": 15.0,
-      "lowHealthSkipThreshold": 15.0
-    }
-  ],
-  "global": {
-    "singleHitCapRatio": 0.50,
-    "lowHealthThresholdRatio": 0.50,
-    "burstTriggerDamage": 100.0,
-    "berserkDurationMs": 10000,
-    "berserkCooldownMs": 20000,
-    "berserkAttackBonus": 10.0,
-    "halfHealthHealSmall": 40.0,
-    "halfHealthHealMedium": 60.0,
-    "halfHealthHealLarge": 80.0,
-    "halfHealthHealThresholds": [400.0, 700.0],
-    "particleRadius": 2.5,
-    "executionBlockStripCount": 5
-  }
-}
-```
-
-- `mod` 是分组键，同时作为启用开关：该模组未安装时整组跳过。
-- `lowHealthMinDamage` 可逐组配置，默认 minecraft 组 20，其余 15。
-- 改完执行 `/cir bossguard reload`，不需要重启。
-
-### 宝石切割与彩虹名称
+### 彩虹名称
 
 ```toml
-# 判断输入纯度，true 只是放行原有加工规则
-gemCutAllowCracked = true
-gemCutAllowChipped = true
-gemCutAllowFlawed = false
-gemCutAllowNormal = false
-gemCutAllowFlawless = false
-gemCutAllowPerfect = false
-
 # 默认空列表，按需填写实际存在的物品 ID
 perfectRainbowItems = []
 ```
 
-切割限制需要 Apotheosis + Create Enchantment Industry；彩虹名称需要 Apotheosis + KubeJS。修改这些配置后重启游戏。
+彩虹名称需要 Apotheosis 和 KubeJS。修改列表后重启游戏。
 
-### 库存桥接优化（3.5.0fix）
+### 库存桥接设置
 
 ```toml
 stockBridgeOptimization = true
+stockBridgeBatchMaxWaitTicks = 200
 ```
 
-仅在 Stock Bridge 版本严格为 0.2.0 且安装 Create、AE2 时生效，同时遵循 `create` 总开关。此配置项从 3.5.0fix 开始提供。
+`create` 和 `stockBridgeOptimization` 需同时启用。将 `stockBridgeBatchMaxWaitTicks` 设为 **0** 可恢复原版发货逻辑，保留库存缓存与按量预扣。设为 **1–1200** 时，等待达到该刻数后将在下一次 20 刻轮询时尝试发货。缺货或打包机拥堵仍会延迟发货。
 
 ### 兑换码数据
 
@@ -408,18 +337,18 @@ stockBridgeOptimization = true
 |---|---|---|
 | Minecraft | **必需** | 1.21.1 |
 | NeoForge | **必需** | 21.1+ |
-| Create | **必需** | 6.0.0 – 6.x |
-| NeoForge Carpet | **服务端必需**，客户端可选 | 1.0.0+ |
-| AE2 | 可选 | 19+（不装则量子环限制和发电机调节都跳过） |
-| Apotheosis | 可选 | BOSS 保护及相关宝石联动所需 |
-| Create Enchantment Industry / KubeJS | 可选 | 分别用于宝石切割限制 / 彩虹名称 |
+| Create | **必需** | 6.0.x |
+| NeoForge Carpet | **专用服务端必需**，客户端可选 | ≥ 1.2.0-rc1 |
+| AE2 | 可选 | 19+（用于量子环限制等联动） |
+| Apotheosis | 可选 | 彩虹名称联动所需 |
+| KubeJS | 可选 | 彩虹名称联动所需 |
 | ThroughputQuest | 可选 | 仅对下述兼容范围启用修复 |
 
 ### 安装步骤
 
 1. 从[发行页面](https://github.com/CIR-Server/Create-CIR-Addition/releases)下载需要的版本，放入 `mods/`；联机时客户端和服务端都需要安装本模组，服务端还必须安装 NeoForge Carpet，客户端安装 Carpet 为可选。
-2. 启动一次，生成主配置；安装 Apotheosis 时还会生成独立 BOSS 配置。
-3. 按需调整配置。BOSS 配置可用 `/cir bossguard reload` 重载；启动时读取的项目必须重启，不能统一用 `/reload` 代替。
+2. 启动一次，生成主配置。
+3. 按需调整配置。启动时读取的设置会在下次启动时生效。
 
 AE2、Apotheosis 等属于可选联动，不会因本模组变成必装项。NeoForge Carpet 是服务端必需前置；客户端不装也能进入服务器。
 
@@ -430,6 +359,7 @@ AE2、Apotheosis 等属于可选联动，不会因本模组变成必装项。Neo
 | 3.5.0 | `3.5.0` | 客户端与服务端都需要 CIR Addition 3.5.0；不接受 3.4.x 或其他协议 |
 | 3.5.0fix | `3.5.0` | 沿用原有数据包与编解码，服务端可接受已有 3.5.0 客户端；不接受 3.4.x |
 | 3.5.1 | `3.5.0` | 客户端与服务端都需要 CIR Addition；服务端另需 NeoForge Carpet 1.0.0+ |
+| 3.5.5 | `3.5.5` | 双端使用 CIR 通道 `3.5.5`。专用服务端还需 NeoForge Carpet 1.2.0-rc1 或更新版本。 |
 
 3.5.0fix 只增加库存桥接修复，并没有把整个模组改成“客户端可选”。由 3.4.x 升级到 3.5.0 协议时仍需同时升级客户端和服务端。
 
@@ -442,7 +372,7 @@ AE2、Apotheosis 等属于可选联动，不会因本模组变成必装项。Neo
 
 ## 更新记录
 
-README 按功能组织，逐版本的改动集中在 [CHANGELOG.md](CHANGELOG.md)；下载见[发行页面](https://github.com/CIR-Server/Create-CIR-Addition/releases)。3.4.7 / 3.4.8 等旧网络协商规则仅适用于对应历史版本，不适用于当前 3.5.0 协议。
+README 按功能组织，逐版本的改动集中在 [CHANGELOG.md](CHANGELOG.md)；下载见[发行页面](https://github.com/CIR-Server/Create-CIR-Addition/releases)。3.4.7 / 3.4.8 等旧网络协商规则仅适用于对应历史版本，当前版本使用 3.5.5 协议。
 
 ## AI 使用披露
 
@@ -519,6 +449,12 @@ Players typically see a "network protocol error" disconnect. The patch filters e
 **Enabled only when Create is exactly `6.0.10`.** Other Create versions skip this fix without changing the optimizations above. Introduced in 3.4.7fix and version-gated since 3.4.8, it is a temporary workaround that can be removed after the upstream bug is fixed.
 
 ## New features
+
+### Online login verification
+
+When the session service is temporarily unavailable, dedicated servers wait half a second and retry once by default. The first request, delay and retry share a 15-second deadline. Invalid sessions are rejected immediately. No cached profile, previous login or offline identity can grant access.
+
+Only the server login call to `hasJoinedServer` is wrapped. The original service and arguments, client login flow, Authlib socket timeouts and other mods' network calls are unchanged. If verification still fails, Minecraft handles the error as usual.
 
 ### MSPT warnings
 
@@ -622,63 +558,15 @@ Limits, the base exemption radius, and whether the feature is enabled at all are
 
 > **P.S.** To keep players from sidestepping placement detection with pistons, block-entity conversion or similar tricks, the mod does not hook block placement at all. It hooks the moment a ring multiblock *completes* — which also covers a ring that was loaded from an unloaded chunk — and then compares it against the scanned registry to decide whether it gets the notification or the axe.
 
-#### Generator control
+#### AE2 generator controls
 
-> Requires AE2. Without it the command reports "AE2 not found"; nothing else is affected.
+Starting with CIR 3.5.5, use [/carpet ae2 generators](https://github.com/CIR-Server/NeoForge-Carpet#rules-ae2) in NeoForge Carpet 1.2.0-rc1 or newer to manage the Crystal Resonance Generator and Vibration Chamber.
 
-AE2 ships two blocks that generate power for an ME network. This mod exposes both at runtime, with no need to edit `ae2-common.toml` and no restart:
+Before upgrading, back up `config/create_cir_addition.toml`. If you have a saved baseline, copy its snapshot keys to the `[ae2]` section of `<world>/serverconfig/neoforge_carpet-ae2.toml`. Drop the `ae2` prefix and lowercase the next letter. For example, `ae2VibrationSnapshotValid` becomes `vibrationSnapshotValid`. Keep any valid snapshots that Carpet already has. AE2 stores the current output settings in `config/ae2-common.toml`.
 
-| Block | Name | Mode |
-|---|---|---|
-| `ae2:crystal_resonance_generator` | Crystal Resonance Generator | on / off |
-| `ae2:vibration_chamber` | Vibration Chamber | three tiers: `low` / `normal` / `boost` |
+### Rainbow item names
 
-**Vibration chamber tiers** scale the three underlying values against whatever was in effect before the first switch:
-
-| Tier | Fuel factor | Min AE/t | Max AE/t |
-|---|---|---|---|
-| `low` | ×1/4 | ×1/4 | ×1/4 |
-| `normal` | ×1 | ×1 | ×1 |
-| `boost` | ×4 | ×4 | ×4 |
-
-With AE2's defaults of 5 / 4 / 40, the tiers come out as **1.25 / 1 / 10**, **5 / 4 / 40** and **20 / 16 / 160**.
-
-The baseline is snapshotted into `create_cir_addition.toml` (the `ae2Vibration*Snapshot` entries) the first time a tier is applied. If you have hand-tuned `ae2-common.toml` to 10 / 8 / 80, `normal` restores those values rather than AE2's factory defaults.
-
-**Changes take effect immediately, including on machines already placed.** AE2 caches these three values in `final` fields on the block entity and never re-reads the config after construction; this mod overwrites that cache and reports in chat how many chambers it refreshed.
-
-**The vibration chamber cannot be driven to zero.** AE2's own floors are `baseEnergyPerFuelTick ≥ 0.1` and `maxEnergyPerGameTick ≥ 1`, so `low` is a 1/4 throttle, not a disable. Shutting it down entirely still requires removing the recipe or blocking interaction.
-
-> These values live in AE2's `ae2-common.toml`, so the adjustment is **global** — switching one tier updates every vibration chamber on the server.
-
-### Boss Guard (requires Apotheosis)
-
-Requires **Apotheosis**; the entire module is skipped when it is absent.
-
-| Rule | Behaviour |
-|---|---|
-| Per-hit cap | No more than 50% of max health |
-| Low-health protection | Below half health, final HP loss is bounded using current-health scaling and the group floor; raw hits ≤15 skip this rule |
-| Overkill response | Damage above max health is cancelled, halves current HP and triggers berserk |
-| Half-health phase | The first hit that would take the boss from at least half health to 50% or below stops final HP loss at exactly half health, then heals 40 / 60 / 80 and starts flame berserk |
-| Burst berserk | A single player hit above 100 triggers it |
-
-Defaults cover selected vanilla, Cataclysm and Twilight Forest bosses, grouped under `minecraft`, `cataclysm` and `twilightforest`. A group is skipped when its owning mod is absent.
-
-The default low-health ratio is 10% of current HP, with a group floor of 15 (20 for vanilla bosses), applied after armor, resistance, enchantments and absorption. Weak inputs are not inflated, and a non-finishing raw hit cannot become a floor-only kill. The once-per-boss half-health phase takes priority over active immunity, cooldown and other burst rules. Healing is 40 / 60 / 80 based on initial maximum HP, so final health may exceed 50%.
-
-Berserk lasts 10 seconds with full damage immunity and +10 attack; a 20-second cooldown follows. Particle colour depends on the trigger: flame for the half-health phase, green otherwise.
-
-Execution blocking: Apotheosis execution affixes cannot kill protected bosses; the block happens before totem checks and the death sound. Five blocked attempts strip the executing affix from the main-hand item and broadcast server-wide.
-
-Administrator `/kill` and `generic_kill` always bypass protection.
-
-### Gem cutting and item-name integrations
-
-- **Gem cutter**: requires Apotheosis and Create Enchantment Industry. Cutting permission is checked against input purity. Defaults allow CRACKED → CHIPPED → FLAWED, then block further cutting from FLAWED or above.
 - **Rainbow names**: requires Apotheosis and KubeJS. Add item IDs to `perfectRainbowItems` to use Apotheosis' PERFECT rainbow color for their display names. The list is empty by default; missing items or unavailable colors retain the original name.
-
-These features provide cutting restrictions and name styling. CIR's custom KubeJS gem recipes are not bundled; pack authors must supply their own alternative upgrade recipes.
 
 ### Other compatibility fixes
 
@@ -691,20 +579,19 @@ At startup, each patch checks its required mods and versions. Missing dependenci
 
 The ThroughputQuest patch replaces calls to AdvancedAE's removed private accessor with AE2 public getters. No third-party JAR changes are needed, and it does not replace the complete behavior of other versions.
 
-#### Stock Bridge optimization (3.5.0fix)
+#### Stock Bridge optimization
 
-Requires Create: AE2 Stock Bridge (`createstockbridge`) version **exactly 0.2.0**, plus Create and AE2.
+Requires Create: AE2 Stock Bridge (`createstockbridge`) **0.2.0**, Create and AE2. CIR caches stock per bridge, skips redundant storage remounts and subtracts only the reserved quantity from available stock.
 
-- Cache remote item keys per bridge and invalidate after actual reservation erasure.
-- Skip repeated remounts when polled contents have not changed.
-- Preserve upstream 20-tick polling, request handling, and remounts caused by priority or online-state changes.
-- Follow both the `stockBridgeOptimization` and `create` config switches.
+- On **Create 6.0.10**, CIR groups consecutive AE2 requests for identical items from Create storage. Each bridge checks its queue every 20 ticks. A full package, eight quiet ticks or the configured timeout makes the batch eligible. A single package can carry up to nine ordinary stacks.
+- Shortages and congestion leave unsent quantities in the bridge queue. Separate sources, item components and package limits can still split a shipment.
+- Create redstone requesters keep both native modes. An order that requires all items can still span multiple packages in one pulse.
 
-**Only the server needs this fix update; existing 3.5.0 clients remain compatible and must still have CIR Addition installed.** This fix has been verified in-game and passed compilation and offline cache, bytecode, protocol and Boss Guard checks. Stock Bridge optimization was added in 3.5.0fix.
+See [validation and limits](docs/StockBridge-3.5.5.md). Both sides require CIR protocol `3.5.5`.
 
 ## Commands
 
-All commands live under `/cir`.
+Use `/cir` for administration and `/profile create` for Create diagnostics.
 
 > **Since 3.4.6 all commands use camelCase.** The old names (`forcecleanup`, `trashbin`, `redstonelinkoptimization`, etc.) no longer work.
 
@@ -712,6 +599,8 @@ All commands live under `/cir`.
 |---|---|---|
 | `/cir setHome <x> <y> <z>` | 4 | Set the main base (always lands in the Overworld) |
 | `/cir home` | 0 | Show current base coordinates |
+| `/profile create [ticks]` | 2 | Profile kinetic propagation, Create block entities and contraptions, and Sable by dimension and location. Defaults to 100 ticks and accepts 20–1200. |
+| `/profile create chunkloads [dimension]` | 2 | Report distinct directly ticketed chunks, overlaps, and owners across dimensions. Identifies Power Loader trains and Sable structures when available. |
 | `/cir quantum scan` | 4 | Scan loaded chunks of this dimension and register existing rings |
 | `/cir cleanup` | 4 | Sweep dropped items immediately (banners, shulker boxes and enchanted items are skipped) |
 | `/cir forceCleanup` | 4 | Force sweep: countdown, then clear every dropped item without binning it |
@@ -719,10 +608,12 @@ All commands live under `/cir`.
 | `/cir giftCode` | 0 | Open the gift code redemption screen |
 | `/cir manageGiftCode` | 4 | Open the gift code management screen |
 | `/cir redstoneLinkOptimization <true\|false>` | 4 | Toggle the redstone link cache at runtime |
-| `/cir ae2Generator` | 4 | Show the current state of both AE2 generators |
-| `/cir ae2Generator crystalResonance <true\|false>` | 4 | Enable or disable the crystal resonance generator |
-| `/cir ae2Generator vibrationChamber <low\|normal\|boost>` | 4 | Switch the vibration chamber tier (tab-completed) |
-| `/cir bossguard reload` | 2 | Reload the Boss Guard configuration; invalid settings leave the current configuration in use |
+
+Run `/profile create 200` while the machines are active. At 20 TPS the top five sites by total time in each group appear in chat after about 10 seconds. Check milliseconds per tick for sustained load and peak time for spikes. `/profile create chunkloads minecraft:overworld` immediately lists forced chunks and overlaps in the Overworld.
+
+Sable structure rows show Java tick time at world coordinates. Rapier solver time is reported per dimension. Timings are inclusive and can overlap across groups. With Carpet installed, its `/profile` root permission also applies.
+
+The chunk report reads direct tickets across dimensions by default. Each owner counts once per chunk even when it has both ticking and non-ticking tickets. Sources include vanilla `/forceload`, NeoForge persistent tickets and Sable physics tickets.
 
 ## Configuration
 
@@ -734,6 +625,17 @@ Main file: `config/create_cir_addition.toml`. Common settings are listed below i
 network = true    # network compression
 create  = true    # master switch for the Create optimization mixins
 ```
+
+### Session verification (dedicated servers)
+
+| Setting | Default | Behavior |
+|---|---|---|
+| `authRetryEnabled` | `true` | Set to false for one unmodified vanilla call without the CIR deadline or retries |
+| `authTimeoutMs` | `15000` | Overall deadline in milliseconds, from 5000 to 20000 |
+| `authRetries` | `1` | 0 to 2 additional attempts. A value of 0 keeps the deadline |
+| `authBackoffMs` | `500` | First delay in milliseconds, from 100 to 2000. The second delay is twice this value |
+
+Each login reads the settings independently of packet compression. Up to 32 verification jobs may run concurrently. Further requests fail closed. Temporary unavailability and selected 5xx responses may trigger retries. No retries follow a missing session, disconnect, deadline or interruption. CIR logs the attempt number, elapsed time, HTTP status when available and retry decision without request data.
 
 ### Performance
 
@@ -781,66 +683,23 @@ quantumLimiterEnabled = true    # master switch, restart required
 >
 > Changing it requires a restart.
 
-### Boss Guard
-
-Separate config file: `config/create_cir_addition-boss-guard.json`
-
-```jsonc
-{
-  "bossGroups": [
-    {
-      "mod": "cataclysm",
-      "bossList": ["cataclysm:ignis", "..."],
-      "lowHealthDamageRatio": 0.10,
-      "lowHealthMinDamage": 15.0,
-      "lowHealthSkipThreshold": 15.0
-    }
-  ],
-  "global": {
-    "singleHitCapRatio": 0.50,
-    "lowHealthThresholdRatio": 0.50,
-    "burstTriggerDamage": 100.0,
-    "berserkDurationMs": 10000,
-    "berserkCooldownMs": 20000,
-    "berserkAttackBonus": 10.0,
-    "halfHealthHealSmall": 40.0,
-    "halfHealthHealMedium": 60.0,
-    "halfHealthHealLarge": 80.0,
-    "halfHealthHealThresholds": [400.0, 700.0],
-    "particleRadius": 2.5,
-    "executionBlockStripCount": 5
-  }
-}
-```
-
-- `mod` is the group key and also the activation gate: the group is skipped when that mod is absent.
-- `lowHealthMinDamage` is per-group; defaults are 20 for `minecraft` and 15 for the others.
-- Apply changes with `/cir bossguard reload`; no restart needed.
-
-### Gem cutting and rainbow item names
+### Rainbow names
 
 ```toml
-# Input purity; true only permits the original cutting rules
-gemCutAllowCracked = true
-gemCutAllowChipped = true
-gemCutAllowFlawed = false
-gemCutAllowNormal = false
-gemCutAllowFlawless = false
-gemCutAllowPerfect = false
-
 # Empty by default; add existing item IDs as needed
 perfectRainbowItems = []
 ```
 
-Gem cutting requires Apotheosis + Create Enchantment Industry; rainbow names require Apotheosis + KubeJS. Restart after changing these settings.
+Rainbow names require Apotheosis and KubeJS. Restart after changing the item list.
 
-### Stock Bridge optimization (3.5.0fix)
+### Stock Bridge settings
 
 ```toml
 stockBridgeOptimization = true
+stockBridgeBatchMaxWaitTicks = 200
 ```
 
-Requires exactly Stock Bridge 0.2.0, Create and AE2, and also follows the `create` master switch. This option is available starting with 3.5.0fix.
+Both `create` and `stockBridgeOptimization` must be enabled. Set `stockBridgeBatchMaxWaitTicks` to **0** to use native dispatch while keeping stock caching and partial reservation accounting. Values **1–1200** set the age at which the next 20-tick poll tries to dispatch a partial load. A busy packager or missing stock can delay fulfillment further.
 
 ### Gift code data
 
@@ -852,18 +711,18 @@ File: `config/create_cir_addition/gift_codes.json`. Generated on first use; rede
 |---|---|---|
 | Minecraft | **Yes** | 1.21.1 |
 | NeoForge | **Yes** | 21.1+ |
-| Create | **Yes** | 6.0.0 – 6.x |
-| NeoForge Carpet | **Required on server**, optional on client | 1.0.0+ |
-| AE2 | Optional | 19+ (quantum limiter and generator control are skipped without it) |
-| Apotheosis | Optional | Required for Boss Guard and the related gem integrations |
-| Create Enchantment Industry / KubeJS | Optional | Gem cutting / rainbow item names, respectively |
+| Create | **Yes** | 6.0.x |
+| NeoForge Carpet | **Required on dedicated servers**, optional on clients | ≥ 1.2.0-rc1 |
+| AE2 | Optional | 19+ (for quantum ring limits and other integrations) |
+| Apotheosis | Optional | Required for rainbow item names |
+| KubeJS | Optional | Required for rainbow item names |
 | ThroughputQuest | Optional | Patches apply only within the compatibility scope above |
 
 ### Installation steps
 
 1. Download the required build from [Releases](https://github.com/CIR-Server/Create-CIR-Addition/releases) and put it in `mods/`. Multiplayer requires this mod on both the client and server; the server must also have NeoForge Carpet, while the client may install it optionally.
-2. Launch once to generate the main config. The separate Boss Guard config is generated when Apotheosis is installed.
-3. Adjust the settings. Use `/cir bossguard reload` for Boss Guard; startup-only settings require a restart, and `/reload` is not a substitute for every config change.
+2. Launch once to generate the main config.
+3. Adjust the settings. Startup settings take effect on the next restart.
 
 AE2, Apotheosis and the other integrations remain optional dependencies. NeoForge Carpet is required on the server; clients can join without it.
 
@@ -874,6 +733,7 @@ AE2, Apotheosis and the other integrations remain optional dependencies. NeoForg
 | 3.5.0 | `3.5.0` | CIR Addition is required on both client and server; 3.4.x and other protocols are rejected |
 | 3.5.0fix | `3.5.0` | Reuses existing payloads and codecs; an updated server accepts existing 3.5.0 clients, but not 3.4.x |
 | 3.5.1 | `3.5.0` | CIR Addition is required on both client and server; the server also requires NeoForge Carpet 1.0.0+ |
+| 3.5.5 | `3.5.5` | Both sides use CIR protocol `3.5.5`. Dedicated servers also require NeoForge Carpet 1.2.0-rc1 or later. |
 
 3.5.0fix only adds the Stock Bridge fix; it does not make the entire mod optional on clients. Moving from 3.4.x to protocol 3.5.0 still requires updating both sides.
 
@@ -886,7 +746,7 @@ Upgrading from an older version:
 
 ## Changelog
 
-This README is organized by feature. Per-version changes live in [CHANGELOG.md](CHANGELOG.md), with downloads on [Releases](https://github.com/CIR-Server/Create-CIR-Addition/releases). Old 3.4.7 / 3.4.8 negotiation rules apply only to those historical builds, not to the current 3.5.0 protocol.
+This README is organized by feature. Per-version changes live in [CHANGELOG.md](CHANGELOG.md), with downloads on [Releases](https://github.com/CIR-Server/Create-CIR-Addition/releases). Old 3.4.7 / 3.4.8 negotiation rules apply only to those historical builds, and the current release uses protocol 3.5.5.
 
 ## AI Usage Disclosure
 

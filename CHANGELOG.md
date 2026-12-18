@@ -1,5 +1,17 @@
 # Changelog
 
+## 3.5.5
+
+### English
+- Dedicated servers now accept NeoForge Carpet 1.2.0-rc1 and later, including 1.2.0 stable. Both sides require Create 6.0.x and CIR protocol 3.5.5.
+- Added `/profile create [ticks]` for timing reports and `/profile create chunkloads [dimension]` for forced chunks.
+- Fixed Stock Bridge batching and reservations, guarded client texture uploads, and limited login retries. Carpet now manages AE2 generators, gem cutting and Boss Guard.
+
+### 中文
+- 专用服支持 NeoForge Carpet 1.2.0-rc1 及后续版本，包括 1.2.0 正式版。双端需使用 Create 6.0.x 和 CIR 3.5.5 协议。
+- 新增 `/profile create [刻数]` 耗时报告和 `/profile create chunkloads [维度]` 强加载区块查询。
+- 修复 Stock Bridge 拆包与库存预约问题，完善客户端纹理防护，限制登录验证重试。AE2 发电机、宝石切割与 BOSS 防护改由 Carpet 管理。
+
 ## 3.5.2 (2026-12-07) — 紧急修复 / Emergency Fix
 
 > 紧急修复：3.5.1 打包时丢失了 MANIFEST 的 `MixinConfigs`，导致整个模组的所有 mixin 全部未加载。3.5.2 恢复了 MANIFEST 并重新打包。 / Emergency fix: 3.5.1 was packaged without `MixinConfigs` in its MANIFEST, so none of the mod's mixins loaded. 3.5.2 restores the MANIFEST and repackages the mod.

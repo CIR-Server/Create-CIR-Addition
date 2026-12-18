@@ -1,18 +1,19 @@
 package com.cirserver.createciraddition.mixin;
 
-import appeng.api.config.Actionable;
-import appeng.api.networking.security.IActionSource;
 import appeng.api.stacks.AEKey;
 import appeng.api.stacks.KeyCounter;
+import com.cirserver.createciraddition.compat.StockBridgeDispatch;
 import com.cirserver.createciraddition.compat.StockBridgeSnapshotAccess;
+import com.simibubi.create.content.logistics.packager.InventorySummary;
 import com.tom.stockbridge.ae.AbstractAEStockBridgeBlockEntity;
+import net.minecraft.world.item.ItemStack;
 import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
+import org.spongepowered.asm.mixin.injection.Redirect;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
-import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 @Mixin(targets = "com.tom.stockbridge.ae.AbstractAEStockBridgeBlockEntity$BridgeStorage", remap = false)
 public abstract class MixinStockBridgeStorage {
@@ -27,12 +28,15 @@ public abstract class MixinStockBridgeStorage {
         }
     }
 
-    // Exactly after a real reservation erases stock; simulations and inserts remain untouched.
-    @Inject(method = "extract", at = @At(value = "INVOKE",
-        target = "Lcom/simibubi/create/content/logistics/packager/InventorySummary;erase(Lnet/minecraft/world/item/ItemStack;)Z",
-        shift = At.Shift.AFTER), require = 1)
-    private void cir$invalidateReservedStock(AEKey key, long amount, Actionable mode,
-        IActionSource source, CallbackInfoReturnable<Long> cir) {
-        ((StockBridgeSnapshotAccess) (Object) this$0).cir$invalidateStockBridgeSnapshot();
+    // The upstream erase call is exclusive to MODULATE. Preserve the rest of a partial reservation.
+    @Redirect(method = "extract", at = @At(value = "INVOKE",
+        target = "Lcom/simibubi/create/content/logistics/packager/InventorySummary;erase(Lnet/minecraft/world/item/ItemStack;)Z"),
+        require = 1)
+    private boolean cir$invalidateReservedStock(InventorySummary stock, ItemStack requested) {
+        var cache = (StockBridgeSnapshotAccess) (Object) this$0;
+        if (!cache.cir$stockBridgeOptimizationEnabled()) return stock.erase(requested);
+        boolean changed = StockBridgeDispatch.reserve(stock, requested, requested.getCount());
+        if (changed) cache.cir$invalidateStockBridgeSnapshot();
+        return changed;
     }
 }

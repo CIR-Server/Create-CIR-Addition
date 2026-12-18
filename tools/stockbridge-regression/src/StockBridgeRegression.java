@@ -55,8 +55,8 @@ public final class StockBridgeRegression {
         for(boolean create:new boolean[]{false,true})for(boolean ae:new boolean[]{false,true})check(CompatibilityPatches.enableStockBridge("0.2.0",create,ae)==(create&&ae),"optional dependency gate");
         var plugin=new com.cirserver.createciraddition.mixin.CirMixinPlugin();
         for(String mixin:List.of("MixinStockBridgeBlockEntity","MixinStockBridgeStorage"))check(!plugin.shouldApplyMixin("missing.stockbridge.Target","com.cirserver.createciraddition.mixin."+mixin),"early loading-list absence skips optional target");
-        check(NetworkCompatibility.matches("create_cir_addition","3.5.0","3.5.0"),"unchanged protocol accepted");
-        for(String wrong:Arrays.asList(null,"3.4.8","3.4.9","3.5.0fix","3.5.1"))check(!NetworkCompatibility.matches("create_cir_addition","3.5.0",wrong),"no unrelated protocol broadening");
+        check(NetworkCompatibility.matches("create_cir_addition","3.5.5","3.5.5"),"current protocol accepted");
+        for(String wrong:Arrays.asList(null,"3.4.8","3.4.9","3.5.0","3.5.0fix","3.5.1","3.5.5beta"))check(!NetworkCompatibility.matches("create_cir_addition","3.5.5",wrong),"no unrelated protocol broadening");
 
         Path patch=Path.of(args[0]),bridge=Path.of(args[1]),old=Path.of(args[2]);
         String target="com/tom/stockbridge/ae/AbstractAEStockBridgeBlockEntity";
@@ -72,22 +72,23 @@ public final class StockBridgeRegression {
         var redirect=annotation(method(mx,"cir$remountChangedStock"),"/Redirect;");
         check(attr(redirect,"method").equals(List.of("tick")),"redirect only affects tick");check(attr(redirect,"require").equals(1),"redirect fails loudly on ABI mismatch");
         var ms=read(patch,"com/cirserver/createciraddition/mixin/MixinStockBridgeStorage.class");
-        for(String m:List.of("cir$reuseStockKeys","cir$invalidateReservedStock"))check(attr(annotation(method(ms,m),"/Inject;"),"require").equals(1),"required injection "+m);
-        var invalidation=annotation(method(ms,"cir$invalidateReservedStock"),"/Inject;");
-        var at=(AnnotationNode)((List<?>)attr(invalidation,"at")).get(0);
+        check(attr(annotation(method(ms,"cir$reuseStockKeys"),"/Inject;"),"require").equals(1),"required inventory hook");
+        var invalidation=annotation(method(ms,"cir$invalidateReservedStock"),"/Redirect;");
+        check(attr(invalidation,"require").equals(1),"required reservation redirect");
+        var at=(AnnotationNode)attr(invalidation,"at");
         check(attr(at,"target").toString().endsWith("erase(Lnet/minecraft/world/item/ItemStack;)Z"),"correct boolean erase target");
-        check(((String[])attr(at,"shift"))[1].equals("AFTER"),"invalidate after mutation rather than simulated extracts");
+        for (String m:List.of("cir$batchPoll","cir$recordPush","cir$afterLoad"))
+            check(attr(annotation(method(mx,m),"/Inject;"),"require").equals(1),"required batch hook "+m);
         var policy=method(mx,"cir$stockBridgeOptimizationEnabled");
         check(Arrays.stream(policy.instructions.toArray()).anyMatch(i->i instanceof FieldInsnNode f&&f.name.equals("isClientSide")),"logical client is excluded");
         check(Arrays.stream(policy.instructions.toArray()).anyMatch(i->i instanceof FieldInsnNode f&&f.name.equals("STOCK_BRIDGE_OPTIMIZATION")),"runtime switch is checked");
         var main=read(patch,"com/cirserver/createciraddition/CreateCIRAddition.class");
-        check(main.fields.stream().anyMatch(f->f.name.equals("VERSION")&&"3.5.0fix".equals(f.value)),"mod version is fix");
-        check(main.fields.stream().anyMatch(f->f.name.equals("NETWORK_VERSION")&&"3.5.0".equals(f.value)),"wire protocol remains 3.5.0");
-        check(Arrays.stream(method(main,"registerPayloads").instructions.toArray()).anyMatch(i->i instanceof LdcInsnNode l&&"3.5.0".equals(l.cst)),"registrar actually receives old wire version");
+        check(main.fields.stream().anyMatch(f->f.name.equals("VERSION")&&f.value==null),"mod version comes from metadata");
+        check(main.fields.stream().anyMatch(f->f.name.equals("NETWORK_VERSION")&&"3.5.5".equals(f.value)),"wire protocol is 3.5.5");
+        check(Arrays.stream(method(main,"registerPayloads").instructions.toArray()).anyMatch(i->i instanceof LdcInsnNode l&&"3.5.5".equals(l.cst)),"registrar actually receives the current wire version");
         try(var a=new ZipFile(old.toFile());var b=new ZipFile(patch.toFile())){
             for(var e:Collections.list(a.entries())){
-                if(e.getName().startsWith("com/cirserver/createciraddition/network/")&&e.getName().endsWith(".class"))check(Arrays.equals(a.getInputStream(e).readAllBytes(),b.getInputStream(b.getEntry(e.getName())).readAllBytes()),"network payload/codec unchanged: "+e.getName());
-                if(e.getName().startsWith("com/cirserver/createciraddition/boss/")&&e.getName().endsWith(".class"))check(Arrays.equals(a.getInputStream(e).readAllBytes(),b.getInputStream(b.getEntry(e.getName())).readAllBytes()),"Boss Guard unchanged: "+e.getName());
+                if(e.getName().startsWith("com/cirserver/createciraddition/network/")&&e.getName().endsWith(".class")&&!e.getName().endsWith("/NetworkCompatibility.class"))check(Arrays.equals(a.getInputStream(e).readAllBytes(),b.getInputStream(b.getEntry(e.getName())).readAllBytes()),"network payload/codec unchanged: "+e.getName());
             }
         }
         System.out.println("PASS: "+checks+" Stock Bridge cache, actual bytecode hooks, gates and wire-compatibility checks. No game was started.");
