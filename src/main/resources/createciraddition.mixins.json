@@ -21,6 +21,7 @@
         "MixinBeltInventory",
         "MixinPumpIdle",
         "MixinBeltBlockEntity",
+        "MixinSableSpatialAnchor",
         "MixinQuantumBridge",
         "MixinPressingBehaviour",
         "MixinThroughputDetectionMonitorPart",

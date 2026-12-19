@@ -1,5 +1,21 @@
 # Changelog
 
+## 3.6.1 (2026-12-19)
+
+### 中文
+
+- **联机需要双端升级到 3.6.1。** 网络通道仅接受 `3.6.1`，不兼容 3.6.0、3.5.5 及更早版本。专用服务端需要 NeoForge Carpet 1.2.0 正式版或更高版本。
+- 同时安装 AE2 和 Sable 时，空间锚默认跳过 Sable 为移动结构预留的虚拟区块，降低强制保存等待区块就绪时卡住的风险。
+- 加载世界时清理该区域内残留的 AE2 空间锚运算票，同一空间锚加载的普通区块和其他模组的票保持不变。
+- 升级前请备份世界。如需关闭保护，请在首次启动前将 `config/create_cir_addition.toml` 顶层的 `sableAnchorGuard` 设为 `false`。
+
+### English
+
+- **Update clients and servers together.** CIR accepts only protocol `3.6.1`. Versions 3.6.0, 3.5.5 and earlier cannot connect. Dedicated servers require NeoForge Carpet 1.2.0 stable or newer.
+- With AE2 and Sable installed, spatial anchors skip Sable's reserved plot chunks by default. This reduces the risk of forced saves stalling while waiting for those chunks.
+- Loading a world clears stale AE2 spatial anchor ticking tickets in the reserved area. Ordinary chunks belonging to the same anchor and tickets from other mods are preserved.
+- Back up the world before upgrading. To opt out, set `sableAnchorGuard = false` at the top level of `config/create_cir_addition.toml` before the first start.
+
 ## 3.6.0 (2026-12-19)
 
 ### English

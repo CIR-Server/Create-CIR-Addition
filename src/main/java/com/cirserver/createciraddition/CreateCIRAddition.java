@@ -40,7 +40,7 @@ public class CreateCIRAddition {
    // Filled from the mod container in the constructor so it can never drift from the toml version.
    public static String VERSION = "dev";
    // Both sides negotiate this version for the required CIR payloads.
-   public static final String NETWORK_VERSION = "3.5.5";
+   public static final String NETWORK_VERSION = "3.6.1";
    public static final Logger LOGGER = LogManager.getLogger();
 
    public CreateCIRAddition(IEventBus modEventBus, ModContainer modContainer) {
@@ -74,12 +74,14 @@ public class CreateCIRAddition {
    }
 
    private void registerPayloads(RegisterPayloadHandlersEvent event) {
-      if (!ModuleManager.isEnabled("network")) {
-         LOGGER.info("Create CIR Addition: Network module disabled, skipping payload registration.");
-      } else {
-         PayloadRegistrar registrar = event.registrar("create_cir_addition").versioned(NETWORK_VERSION);
-         registrar.playBidirectional(CompressedPayload.TYPE, CompressedPayload.STREAM_CODEC, ClientNetworkHandler::handle);
+      // Keep a required versioned channel even with compression off. ClientNetworkHandler
+      // checks the network switch before processing a compressed packet.
+      PayloadRegistrar registrar = event.registrar(MOD_ID).versioned(NETWORK_VERSION);
+      registrar.playBidirectional(CompressedPayload.TYPE, CompressedPayload.STREAM_CODEC, ClientNetworkHandler::handle);
 
+      if (!ModuleManager.isEnabled("network")) {
+         LOGGER.info("Create CIR Addition: Network module disabled. Protocol negotiation remains required.");
+      } else {
          // 兑换码：客户端提交、服务端回执。回执的处理器放在 lambda 里，
          // 服务端加载这个类时不会去解析 Minecraft，只有真正收到包才会走进来。
          registrar.playToServer(

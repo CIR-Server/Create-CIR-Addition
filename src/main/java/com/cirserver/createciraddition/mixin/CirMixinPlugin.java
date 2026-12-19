@@ -55,6 +55,9 @@ public class CirMixinPlugin implements IMixinConfigPlugin {
                 version, enabled ? "enabled (server worlds only)" : "skipped (requires Stock Bridge 0.2.0, Create and AE2)");
             return enabled;
         }
+        if (mixinClassName.endsWith(".MixinSableSpatialAnchor")) {
+            return modVersion("ae2") != null && modVersion("sable") != null;
+        }
         if (mixinClassName.endsWith(".MixinQuantumBridge")) {
             // 注意：mixin 阶段 ModList 还没初始化完，必须用 LoadingModList
             boolean present = modVersion("ae2") != null;

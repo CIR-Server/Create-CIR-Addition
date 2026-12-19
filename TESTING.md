@@ -10,7 +10,7 @@ java -cp "<dependencies;main classes;test classes>" CompatibilityRegression <thr
 
 Tested inputs for 3.4.8: ThroughputQuest 1.21.1-1.0.0, AE2 19.2.20, NeoForge 21.1.267. Checks cover both server/client accessor sites, unchanged surrounding instructions, idempotence, ASM stack/structure verification, the equivalent public AE2 APIs, missing optional mods, exact Create version gating, and the CIR protocol allowlist. All 2,301 assertions passed.
 
-Before publishing, perform the runtime checks in CONTRIBUTING.md, including:
+Historical 3.4.8 runtime checks from CONTRIBUTING.md included the following cases.
 
 - Start a client and dedicated server; inspect mixin and payload registration logs.
 - Enter a test world, configure a ThroughputQuest monitor, watch its item count, and confirm its client renderer works.
@@ -50,11 +50,22 @@ After running the local packaging harness, run the offline checks with JDK 21.
 .\tools\session-regression\check.ps1 -JdkHome 'C:\Program Files\Java\jdk-21'
 ```
 
-The script reads the compile harness classpath from `build/compile-cache/classpath.txt` and the packaged 3.5.5 JAR. Use `-GameJar`, `-ModJar` or `-ClasspathFile` to override paths. Tests live outside the shipped source set and make no network requests.
+The script reads the compile harness classpath from `build/compile-cache/classpath.txt` and the packaged JAR for `mod_version`. Use `-GameJar`, `-ModJar` or `-ClasspathFile` to override paths. Tests live outside the shipped source set and make no network requests.
 
 - SessionRegression injects temporary failures, invalid sessions, delayed results, cancellation and worker saturation. Only a profile returned by the original verifier may succeed.
 - LoginMixinCheck applies the packaged server entry with Sponge Mixin and MixinExtras to the actual 1.21.1 login worker. It checks the call counts and verifies the resulting methods with ASM. A separate client run must leave the worker untouched.
 - On an isolated dedicated server with Create 6.0.x, NeoForge Carpet 1.2.0-rc1 or later and a matching CIR 3.5.5 client, verify online login, a rejected invalid session, and the original behavior with `authRetryEnabled=false`. These are separate live tests. The isolated transformer does not run the full mod list.
+
+## 3.6.1 spatial anchors and protocol
+
+The local Java 21 build passed 2,314 compatibility assertions, 1,088 Stock Bridge checks and 91 session verification checks. Offline Mixin transformation of AE2 19.2.20 confirmed the hooks on `forceChunk` and `validateTickets`. A simulated world tested the transformed service with mixed tickets and the guard disabled. NeoForge 21.1.267 config correction preserved an explicit opt-out and added the new default to an existing config. The save stall and client login still need in-game verification.
+
+- Test the packaged 3.6.1 JAR with both protocol arguments set to `3.6.1`. Reject `3.5.5` (used by both 3.6.0 and 3.5.5), `3.5.0`, malformed versions and missing versions in either direction. Other namespaces retain their normal equality checks.
+
+- Check the optional mixin gate with neither mod, either mod alone, then both. Only the last combination should apply `MixinSableSpatialAnchor`. An existing config without `sableAnchorGuard` should gain a top-level Boolean set to true. An explicit false should survive config correction.
+- On a disposable copy with AE2 19.2.20, Sable 2.0.6 and NeoForge 21.1.267, connect one spatial anchor to nodes in ordinary chunks and in a Sable plot. Compare against the container's chunk bounds in that world. Check that an ordinary request succeeds, a plot request returns false, and releasing a previous ticket still works.
+- Restart with a mixture of saved tickets. Only the plot ticking tickets from AE2 should disappear from both the persisted ticket set and the anchor's restored chunks. Check a second restart for repeated removals. Verify that Sable and other controllers retain their tickets.
+- On the test copy, run `save-all flush` with the structure loaded and review save completion and server tick times. Repeat from the original snapshot with `sableAnchorGuard = false` and check that both new requests and ticket restoration follow AE2's original behavior. Use an isolated world for this comparison because the original stall can recur.
 
 ## 3.5.5 Carpet compatibility and Create diagnostics
 

@@ -55,8 +55,8 @@ public final class StockBridgeRegression {
         for(boolean create:new boolean[]{false,true})for(boolean ae:new boolean[]{false,true})check(CompatibilityPatches.enableStockBridge("0.2.0",create,ae)==(create&&ae),"optional dependency gate");
         var plugin=new com.cirserver.createciraddition.mixin.CirMixinPlugin();
         for(String mixin:List.of("MixinStockBridgeBlockEntity","MixinStockBridgeStorage"))check(!plugin.shouldApplyMixin("missing.stockbridge.Target","com.cirserver.createciraddition.mixin."+mixin),"early loading-list absence skips optional target");
-        check(NetworkCompatibility.matches("create_cir_addition","3.5.5","3.5.5"),"current protocol accepted");
-        for(String wrong:Arrays.asList(null,"3.4.8","3.4.9","3.5.0","3.5.0fix","3.5.1","3.5.5beta"))check(!NetworkCompatibility.matches("create_cir_addition","3.5.5",wrong),"no unrelated protocol broadening");
+        check(NetworkCompatibility.matches("create_cir_addition","3.6.1","3.6.1"),"current protocol accepted");
+        for(String wrong:Arrays.asList(null,"3.4.8","3.4.9","3.5.0","3.5.0fix","3.5.1","3.5.5beta","3.5.5","3.6.0","3.6.1beta"))check(!NetworkCompatibility.matches("create_cir_addition","3.6.1",wrong),"no unrelated protocol broadening");
 
         Path patch=Path.of(args[0]),bridge=Path.of(args[1]),old=Path.of(args[2]);
         String target="com/tom/stockbridge/ae/AbstractAEStockBridgeBlockEntity";
@@ -84,8 +84,14 @@ public final class StockBridgeRegression {
         check(Arrays.stream(policy.instructions.toArray()).anyMatch(i->i instanceof FieldInsnNode f&&f.name.equals("STOCK_BRIDGE_OPTIMIZATION")),"runtime switch is checked");
         var main=read(patch,"com/cirserver/createciraddition/CreateCIRAddition.class");
         check(main.fields.stream().anyMatch(f->f.name.equals("VERSION")&&f.value==null),"mod version comes from metadata");
-        check(main.fields.stream().anyMatch(f->f.name.equals("NETWORK_VERSION")&&"3.5.5".equals(f.value)),"wire protocol is 3.5.5");
-        check(Arrays.stream(method(main,"registerPayloads").instructions.toArray()).anyMatch(i->i instanceof LdcInsnNode l&&"3.5.5".equals(l.cst)),"registrar actually receives the current wire version");
+        check(main.fields.stream().anyMatch(f->f.name.equals("NETWORK_VERSION")&&"3.6.1".equals(f.value)),"wire protocol is 3.6.1");
+        check(Arrays.stream(method(main,"registerPayloads").instructions.toArray()).anyMatch(i->i instanceof LdcInsnNode l&&"3.6.1".equals(l.cst)),"registrar actually receives the current wire version");
+        boolean requiredChannel = false;
+        for (var op : method(main, "registerPayloads").instructions) {
+            if (op instanceof JumpInsnNode || op.getOpcode() == Opcodes.RETURN) break;
+            if (op instanceof MethodInsnNode call && call.name.equals("playBidirectional")) requiredChannel = true;
+        }
+        check(requiredChannel, "network switch cannot skip protocol negotiation");
         try(var a=new ZipFile(old.toFile());var b=new ZipFile(patch.toFile())){
             for(var e:Collections.list(a.entries())){
                 if(e.getName().startsWith("com/cirserver/createciraddition/network/")&&e.getName().endsWith(".class")&&!e.getName().endsWith("/NetworkCompatibility.class"))check(Arrays.equals(a.getInputStream(e).readAllBytes(),b.getInputStream(b.getEntry(e.getName())).readAllBytes()),"network payload/codec unchanged: "+e.getName());

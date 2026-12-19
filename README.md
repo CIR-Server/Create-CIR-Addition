@@ -187,6 +187,12 @@ java.lang.IllegalArgumentException: Empty stacks are not allowed
 
 P.S. 为防止玩家使用活塞，实体方块化等方式绕开方块放置检测创建量子环，本mod采用的方案为检测到量子环成型（未被加载的量子环被加载时也会被判定为多方块成型）后对照已被扫描的量子环清单决定该量子环是否触发提示或拆除。
 
+#### 空间锚与 Sable 移动结构
+
+同时安装 AE2 和 Sable 时，默认阻止空间锚强加载 Sable 预留的虚拟区块。启动世界时只清理指向该区域的 AE2 空间锚运算票，保留同一空间锚加载的普通区块。不会禁用无线收发器或替代 Sable 对飞行器的加载管理。
+
+在 `config/create_cir_addition.toml` 顶层设置 `sableAnchorGuard = false` 并重启即可关闭。关闭后由 AE2 重新申请所需的票。修复在服务端执行。联机时两端均需使用 CIR Addition 3.6.1。
+
 #### AE2 发电机调节迁移
 
 从 CIR 3.5.5 起，使用 NeoForge Carpet 的 [/carpet ae2 generators](https://github.com/CIR-Server/NeoForge-Carpet#rules-ae2) 管理水晶谐振发电机和谐振仓。
@@ -220,7 +226,7 @@ Create 6.0.10 下，空闲物流桥自动跳过空输入槽扫描。未挂单且
 - 缺货、打包机拥堵时保留未发数量。不同货源、物品组件或包裹容量限制仍可能导致拆包。
 - 保留 Create 红石请求器的“允许发送多次”和“必须一次发送全部”。一次发齐的订单可以包含多个包裹。
 
-详见[验证结果和适用范围](docs/StockBridge-3.5.5.md)。双端均需 CIR 通道 `3.5.5`。
+详见[验证结果和适用范围](docs/StockBridge-3.5.5.md)。双端均需 CIR 通道 `3.6.1`。
 
 ## 注册指令
 
@@ -326,6 +332,12 @@ perfectRainbowItems = []
 
 彩虹名称需要 Apotheosis 和 KubeJS。修改列表后重启游戏。
 
+### AE2 空间锚与 Sable
+
+```toml
+sableAnchorGuard = true
+```
+
 ### 库存桥接设置
 
 ```toml
@@ -363,15 +375,9 @@ AE2、Apotheosis 等属于可选联动，不会因本模组变成必装项。Neo
 
 ## 升级与版本兼容
 
-| 构建 | 网络协议 | 联机要求 |
-|---|---|---|
-| 3.5.0 | `3.5.0` | 客户端与服务端都需要 CIR Addition 3.5.0；不接受 3.4.x 或其他协议 |
-| 3.5.0fix | `3.5.0` | 沿用原有数据包与编解码，服务端可接受已有 3.5.0 客户端；不接受 3.4.x |
-| 3.5.1 | `3.5.0` | 客户端与服务端都需要 CIR Addition；服务端另需 NeoForge Carpet 1.0.0+ |
-| 3.6.0 | `3.5.5` | 专用服要求 NeoForge Carpet 1.2.0 正式版或更高版本。控制台显示 CIR ADDITION 大字、实际版本和加载状态。 |
-| 3.5.5 | `3.5.5` | 双端使用 CIR 通道 `3.5.5`。专用服务端还需 NeoForge Carpet 1.2.0-rc1 或更新版本。 |
+**3.6.1 仅接受 `3.6.1` 网络协议。** 关闭网络优化也会检查版本。 客户端和服务端必须同时升级。3.6.0、3.5.5 和更早版本均无法与本版联机。专用服务端需要 NeoForge Carpet 1.2.0 正式版或更高版本，客户端可选装。
 
-3.5.0fix 只增加库存桥接修复，并没有把整个模组改成“客户端可选”。由 3.4.x 升级到 3.5.0 协议时仍需同时升级客户端和服务端。
+升级前请备份世界，移除旧版 CIR Addition JAR。首次加载世界时，若同时安装了 AE2 和 Sable，默认会清理指向 Sable 预留区块的空间锚运算票。若需保留这些票，请在首次启动前关闭 `sableAnchorGuard`。
 
 ### 量子环登记迁移
 
@@ -382,7 +388,7 @@ AE2、Apotheosis 等属于可选联动，不会因本模组变成必装项。Neo
 
 ## 更新记录
 
-README 按功能组织，逐版本的改动集中在 [CHANGELOG.md](CHANGELOG.md)；下载见[发行页面](https://github.com/CIR-Server/Create-CIR-Addition/releases)。3.4.7 / 3.4.8 等旧网络协商规则仅适用于对应历史版本，当前版本使用 3.5.5 协议。
+README 按功能组织，逐版本的改动集中在 [CHANGELOG.md](CHANGELOG.md)；下载见[发行页面](https://github.com/CIR-Server/Create-CIR-Addition/releases)。
 
 ## AI 使用披露
 
@@ -571,6 +577,12 @@ Limits, the base exemption radius, and whether the feature is enabled at all are
 
 > **P.S.** To keep players from sidestepping placement detection with pistons, block-entity conversion or similar tricks, the mod does not hook block placement at all. It hooks the moment a ring multiblock *completes* — which also covers a ring that was loaded from an unloaded chunk — and then compares it against the scanned registry to decide whether it gets the notification or the axe.
 
+#### Spatial anchors and Sable structures
+
+With AE2 and Sable installed, spatial anchors skip Sable's reserved plot chunks by default. World startup removes stale AE2 anchor ticking tickets for those chunks. Other targets of the same anchor remain intact. Wireless transceivers and Sable's own structure loading are unchanged.
+
+Set `sableAnchorGuard = false` at the top level of `config/create_cir_addition.toml` and restart to disable the guard. AE2 can request tickets again. The guard runs on the server. Multiplayer requires CIR Addition 3.6.1 on both sides.
+
 #### AE2 generator controls
 
 Starting with CIR 3.5.5, use [/carpet ae2 generators](https://github.com/CIR-Server/NeoForge-Carpet#rules-ae2) in NeoForge Carpet to manage the Crystal Resonance Generator and Vibration Chamber.
@@ -604,7 +616,7 @@ Use `/cir stockBridgePreferNearby` to check the setting. Append `true` or `false
 - Shortages and congestion leave unsent quantities in the bridge queue. Separate sources, item components and package limits can still split a shipment.
 - Create redstone requesters keep both native modes. An order that requires all items can still span multiple packages in one pulse.
 
-See [validation and limits](docs/StockBridge-3.5.5.md). Both sides require CIR protocol `3.5.5`.
+See [validation and limits](docs/StockBridge-3.5.5.md). Both sides require CIR protocol `3.6.1`.
 
 ## Commands
 
@@ -710,6 +722,12 @@ perfectRainbowItems = []
 
 Rainbow names require Apotheosis and KubeJS. Restart after changing the item list.
 
+### AE2 spatial anchors and Sable
+
+```toml
+sableAnchorGuard = true
+```
+
 ### Stock Bridge settings
 
 ```toml
@@ -747,15 +765,9 @@ AE2, Apotheosis and the other integrations remain optional dependencies. NeoForg
 
 ## Upgrading and version compatibility
 
-| Build | Wire protocol | Multiplayer requirements |
-|---|---|---|
-| 3.5.0 | `3.5.0` | CIR Addition is required on both client and server; 3.4.x and other protocols are rejected |
-| 3.5.0fix | `3.5.0` | Reuses existing payloads and codecs; an updated server accepts existing 3.5.0 clients, but not 3.4.x |
-| 3.5.1 | `3.5.0` | CIR Addition is required on both client and server; the server also requires NeoForge Carpet 1.0.0+ |
-| 3.6.0 | `3.5.5` | Dedicated servers require NeoForge Carpet 1.2.0 stable or later. The console prints the CIR ADDITION banner, loaded version and status. |
-| 3.5.5 | `3.5.5` | Both sides use CIR protocol `3.5.5`. Dedicated servers also require NeoForge Carpet 1.2.0-rc1 or later. |
+**3.6.1 accepts only wire protocol `3.6.1`.** The version check also runs with network optimization disabled. Update clients and servers together. Versions 3.6.0, 3.5.5 and earlier cannot connect to this release. Dedicated servers require NeoForge Carpet 1.2.0 stable or later. Carpet is optional on clients.
 
-3.5.0fix only adds the Stock Bridge fix; it does not make the entire mod optional on clients. Moving from 3.4.x to protocol 3.5.0 still requires updating both sides.
+Back up the world and remove the previous CIR Addition JAR before upgrading. With AE2 and Sable installed, the first world load removes spatial anchor ticking tickets targeting Sable's reserved plots by default. To keep those tickets, set `sableAnchorGuard = false` before starting the world.
 
 ### Quantum ring registry migration
 
@@ -766,7 +778,7 @@ Upgrading from an older version:
 
 ## Changelog
 
-This README is organized by feature. Per-version changes live in [CHANGELOG.md](CHANGELOG.md), with downloads on [Releases](https://github.com/CIR-Server/Create-CIR-Addition/releases). Old 3.4.7 / 3.4.8 negotiation rules apply only to those historical builds, and the current release uses protocol 3.5.5.
+This README is organized by feature. Per-version changes live in [CHANGELOG.md](CHANGELOG.md), with downloads on [Releases](https://github.com/CIR-Server/Create-CIR-Addition/releases).
 
 ## AI Usage Disclosure
 

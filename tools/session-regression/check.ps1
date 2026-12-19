@@ -9,7 +9,10 @@ param(
 $ErrorActionPreference = 'Stop'
 $javac = if ($JdkHome) { Join-Path $JdkHome 'bin\javac.exe' } else { 'javac' }
 $java = if ($JdkHome) { Join-Path $JdkHome 'bin\java.exe' } else { 'java' }
-if (!$ModJar) { $ModJar = Join-Path $ProjectRoot 'build\libs\create_cir_addition-3.5.5.jar' }
+if (!$ModJar) {
+    $version = (Select-String -LiteralPath (Join-Path $ProjectRoot 'gradle.properties') -Pattern '^mod_version=(.+)$').Matches[0].Groups[1].Value.Trim()
+    $ModJar = Join-Path $ProjectRoot "build\libs\create_cir_addition-$version.jar"
+}
 if (!$ClasspathFile) { $ClasspathFile = Join-Path $ProjectRoot 'build\compile-cache\classpath.txt' }
 $deps = (Get-Content -LiteralPath $ClasspathFile -Raw).Trim().Split(';')
 if (!$GameJar) { $GameJar = $deps | Where-Object { $_ -match '(client|server)-1\.21\.1-.*-srg\.jar$' } | Select-Object -First 1 }

@@ -82,11 +82,11 @@ public class CompatibilityRegression {
             check(!CompatibilityPatches.enablePressingFix(version), "unexpected Create version enabled: " + version);
         }
         check(CompatibilityPatches.enablePressingFix("6.0.10"), "Create 6.0.10 enables patch");
-        check(NetworkCompatibility.matches("create_cir_addition", "3.5.5", "3.5.5"), "supported CIR pair rejected");
+        check(NetworkCompatibility.matches("create_cir_addition", "3.6.1", "3.6.1"), "supported CIR pair rejected");
         for (String bad : Arrays.asList(null, "", "3.4.6", "3.4.6-fix", "3.4.7", "3.4.8", "3.4.7fix", "3.4.9",
-                "3.5.0", "3.5.4", "3.5.5beta", "*")) {
-            check(!NetworkCompatibility.matches("create_cir_addition", "3.5.5", bad), "unsupported CIR protocol accepted: " + bad);
-            check(!NetworkCompatibility.matches("create_cir_addition", bad, "3.5.5"), "reverse unsupported CIR protocol accepted");
+                "3.5.0", "3.5.4", "3.5.5beta", "3.5.5", "3.6.0", "3.6.1beta", "*")) {
+            check(!NetworkCompatibility.matches("create_cir_addition", "3.6.1", bad), "unsupported CIR protocol accepted: " + bad);
+            check(!NetworkCompatibility.matches("create_cir_addition", bad, "3.6.1"), "reverse unsupported CIR protocol accepted");
         }
         check(!NetworkCompatibility.matches("ae2", "3.4.8", "3.4.7"), "other mod versions must not be relaxed");
         check(NetworkCompatibility.matches("ae2", "1", "1"), "other mod equal versions preserved");

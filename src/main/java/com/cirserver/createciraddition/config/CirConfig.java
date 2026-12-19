@@ -70,6 +70,11 @@ public class CirConfig {
       .defineInRange("entityThreshold", 100, 50, 500);
    public static final IntValue HOTSPOT_CHECK_RADIUS = BUILDER.comment("Radius (blocks) to check for entity hotspots")
       .defineInRange("checkRadius", 32, 16, 128);
+   public static final BooleanValue SABLE_ANCHOR_GUARD = BUILDER.comment(
+      "Keep AE2 spatial anchors out of Sable reserved plot chunks. Requires AE2 and Sable.",
+      "Also drops saved anchor ticking tickets in those plots during world startup.",
+      "Set false and restart to restore normal AE2 ticket handling."
+   ).define("sableAnchorGuard", true);
    // ---- 量子桥限制（仅当 AE2 已安装时生效）----
    public static final IntValue QUANTUM_LIMIT_NEAR = BUILDER.comment(
          "Max number of ME quantum rings allowed within QUANTUM_RADIUS_NEAR.",
