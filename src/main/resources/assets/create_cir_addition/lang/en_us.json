@@ -106,5 +106,14 @@
   "cir.chunkloads.contraption": "Power Loader contraption at [%s] (%s)",
   "cir.chunkloads.identifier": "%s (%s)",
   "cir.chunkloads.named": "%s (%s)",
-  "cir.chunkloads.structure": "%s · %s at [%s]"
+  "cir.chunkloads.structure": "%s · %s at [%s]",
+  "cir.idle.on": "[CIR] Distant idle Create machines hide their moving parts to improve frame rate. Toggle with /cir hideIdle true or false.",
+  "cir.idle.off": "[CIR] Idle machine rendering restored.",
+  "cir.idle.hint": "[CIR] Below 60 FPS for over 5 seconds. Try /cir hideIdle true to hide distant sleeping machine parts.",
+  "cir.idle.unsaved": "[CIR] Changed for this session only. Could not save create_cir_render.properties.",
+  "cir.idle.unavailable": "[CIR] Could not switch rendering. Check Create 6.0.10, Sodium and Flywheel in the client log.",
+  "cir.boiler.on": "[CIR] Reduced boiler steam, burner particles and engine animation updates.",
+  "cir.boiler.off": "[CIR] Restored full boiler effects.",
+  "cir.cobble.on": "[CIR] Reduced stone particles and drill animation updates on large bearing rigs.",
+  "cir.cobble.off": "[CIR] Restored full drill effects."
 }

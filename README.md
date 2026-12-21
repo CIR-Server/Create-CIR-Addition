@@ -24,38 +24,56 @@ Boss Guard 由 NeoForge Carpet 的 `/carpet apotheosis bossGuard` 接管。旧 C
 
 # 中文
 
-Create CIR Addition 最初为 CIR 服务器开发。功能分为机械动力优化、机械动力修复、新增功能与模组联动四部分。Create 是必需前置；联机时客户端和服务端都需要安装本模组。AE2、Apotheosis 等只在安装后启用对应功能。
+Create CIR Addition 最初为 CIR 服务器开发，为机械动力整合包提供性能优化、兼容修复、管理工具和可选联动。
 
-> **兼容性路线：** 当前版本仍兼容 Rolling Gate，但未来版本将不再支持。NeoForge Carpet 是服务端必需前置（客户端可选），且与 Rolling Gate 不兼容：[NeoForge Carpet](https://github.com/CIR-Server/NeoForge-Carpet)。
+> **3.7.0beta 测试版** · 升级前请备份存档，先在副本上测试。客户端和服务端需同步更新至 `3.7.0beta`，网络协议为 `3.7.0`。请先核对[前置与安装](#前置与安装)。
 
 [机械动力优化](#机械动力优化) · [机械动力修复](#机械动力修复) · [新增功能](#新增功能) · [模组联动](#模组联动) · [注册指令](#注册指令) · [配置文件](#配置文件) · [前置与安装](#前置与安装)
 
 ## 机械动力优化
 
+### 断电机器休眠与客户端显示
+
+以下优化针对 Create 6.0.10。联机时两端都需要安装相同的 CIR 构建，Sodium 只装在客户端。专用服务器仍需要 NeoForge Carpet，客户端可不安装 Carpet。
+
+在服务端或单人存档的 `config/create_cir_addition.toml` 顶层设置 `extremeOptimizer = true` 后重启。默认关闭，没有运行时指令。离合器受红石充能切断传动时，CIR 会核对原有传动网络。连续停稳 1200 刻且没有物品进出，才暂停下游方块实体的更新。客户端收到休眠通知后跟随暂停。方块实体与库存原地保留，离合器和动力源继续工作。
+
+- 支持单一水车、大型水车或创造马达驱动的固定传动件、空水平传送带与磨石。跨区块、贴边、额外动力源、轴承、起重机、活动结构、物理结构和未知传动件都沿用原逻辑。网络最多 256 个节点，所在区块最多 512 个方块实体。
+- 玩家进入本区块、方块增删、添加动力源、离合器复位或动力连接变化会唤醒。实际物品进出会重新计时。快速重复信号跳过网络快照。区块重载或机器改建后需要再次观察到有效的断开过程。
+- 客户端开关相互独立，默认全部关闭，保存在 `config/create_cir_render.properties`。用 `false` 关闭。切换时刷新 Sodium，跨区块移动只调整受影响的 Flywheel 模型。
+
+| 客户端指令 | 效果 |
+|---|---|
+| `/cir hideIdle true` | 只隐藏距离超过 3 个区块、已被服务器确认休眠的机器活动部件。开启后每次进入世界有提示。关闭时，帧率连续低于 60 FPS 超过 5 秒，每次连接提示一次。 |
+| `/cir liteCobble true` | 轴承上至少 16 个动力钻头时，钻头自转每客户端刻最多更新一次，Flywheel 接管的钻头跳过重复绘制回调。每座机器的旋转范围内每刻保留一批石头或圆石破碎粒子。 |
+| `/cir liteBoiler true` | 固定蒸汽引擎在视野外可跳过连杆动画，开启光影时保留视野外更新。连杆每客户端刻最多更新一次，保留约四分之一的引擎喷汽与流体储罐下燃烧室粒子。 |
+
+后两项也适用于正在工作的机器，可能降低动画流畅度。它们仅调整客户端特效，保留声音、机器转速、流体、产量和碰撞。
+
 ### 机械运行与库存同步
 
 | 目标 | 优化内容 |
 |---|---|
-| `SmartBlockEntity` | 同步包节流（1/3）、按玩家距离动态调整 lazyTick 频率 |
-| `MountedStorageManager` | 提高同步冷却，减少挂载库存的重复发包 |
-| `PackageEntity` | 减少包裹实体的追踪更新 |
+| `SmartBlockEntity` | 每 3 次 `sendData` 调用放行 1 次，保持 Create 原有的 `lazyTick` 周期 |
+| `MountedStorageManager` | 发出挂载库存更新包后设置一次同步冷却，倒计时结束后恢复物品与流体同步 |
 | `BeltBlockEntity` | 空传送带跳过空物品循环和空乘客列表分配，保留入带、反转和实体运输 |
-| `ChainConveyorBlockEntity` | 锁链运输 tick 间隔调整 |
-| `BasinBlockEntity` | 工作盆溢出检查间隔 |
+| `ChainConveyorBlockEntity` | 包裹经过轮上出口时检查下游容量和路线。没有通路时继续绕轮，进入直链后暂停选路，保留沿途青蛙港收件 |
+| `BasinBlockEntity` | 使用原有溢出处理频率，单次输出共用同一出口的方块实体查询结果 |
 | `FunnelBlockEntity` | 库存版本未变时复用已确认的前导空槽范围，保留筛选、槽位优先级和定量提取 |
+| 动力臂与黄铜隧道 | 减少动力臂向漏斗投递时的重复查询，跳过空闲黄铜隧道对传送带的无效查找 |
 | `PumpBlockEntity` | 仅当泵两侧都不需要重新计算压力时跳过空回调 |
 
 仅固定在世界中的漏斗共享同一库存的空槽记录。输入、直接改写保险库槽位和重组会让记录失效。没有可靠版本号的容器、已移除的漏斗和动态结构仍由 Create 处理。检查只读当前漏斗和目标库存，不搜索邻近的输入输出设备。
 
-相关间隔可配置；调大间隔会影响更新频率，请结合实际机器规模调整。
+支持的联动版本下，NeoEcoAE 21.3.1 能按变更版本读取 AE2 19.2.20 的基础存储元件。飞控学 0.9.0 搭配 Sable 2.0.6 时，控制器与耦合器复用查询方法，每次刷新仍重新确认所在的物理结构。
 
 ### 红石信号终端优化
 
 缓存 `LinkBehaviour.isAlive()` 的查询结果（按游戏 tick 粒度）。
 
-Create 的 `RedstoneLinkNetworkHandler.updateNetworkOf` 每次被调用都要遍历整个同频率网络，对每个节点做 4 次状态查询。终端一多、或者区块反复加载，就是 O(n²) 的开销。
+同一刻内多次更新同频率网络时，Create 会重复查询每个红石终端的状态。网络规模越大，重复查询越多。
 
-**这个优化不会影响信号实时性** —— 信号值 `getTransmittedStrength()` 依然是实时读取，缓存的只是「这个节点是否存活」。最坏情况是同一 tick 内被拆掉的终端晚 1 tick 才被移出网络。
+每次仍检查节点是否已移除或卸载，同刻只复用当前世界里存活节点的查询结果。信号强度始终实时读取。
 
 可用 `/cir redstoneLinkOptimization true|false` 热切换。
 
@@ -75,7 +93,7 @@ java.lang.IllegalArgumentException: Empty stacks are not allowed
 
 玩家看到的通常是“网络协议错误”并掉线。补丁会在创建粒子前过滤空物品。
 
-**仅当 Create 版本严格等于 `6.0.10` 时启用。** 其他 Create 版本自动跳过该修复，不影响上一节中的其他优化。该项最初加入于 3.4.7fix，在 3.4.8 起加入版本检测；上游修复后可移除这一临时补丁。
+**此修复仅在 Create `6.0.10` 上启用。** 该补丁最初加入于 3.4.7fix，从 3.4.8 起按 Create 版本启用。
 
 ## 新增功能
 
@@ -191,7 +209,7 @@ P.S. 为防止玩家使用活塞，实体方块化等方式绕开方块放置检
 
 同时安装 AE2 和 Sable 时，默认阻止空间锚强加载 Sable 预留的虚拟区块。启动世界时只清理指向该区域的 AE2 空间锚运算票，保留同一空间锚加载的普通区块。不会禁用无线收发器或替代 Sable 对飞行器的加载管理。
 
-在 `config/create_cir_addition.toml` 顶层设置 `sableAnchorGuard = false` 并重启即可关闭。关闭后由 AE2 重新申请所需的票。修复在服务端执行。联机时两端均需使用 CIR Addition 3.6.1。
+在 `config/create_cir_addition.toml` 顶层设置 `sableAnchorGuard = false` 并重启即可关闭。关闭后由 AE2 重新申请所需的票。修复在服务端执行。
 
 #### AE2 发电机调节迁移
 
@@ -225,8 +243,9 @@ Create 6.0.10 下，空闲物流桥自动跳过空输入槽扫描。未挂单且
 - 使用 **Create 6.0.10** 时，AE2 连续从 Create 仓库请求的相同物品会合并发货。桥接器每 20 刻检查一次，装满一包、连续 8 刻没有新请求或达到等待上限即可发货。普通物品每包最多 9 组。
 - 缺货、打包机拥堵时保留未发数量。不同货源、物品组件或包裹容量限制仍可能导致拆包。
 - 保留 Create 红石请求器的“允许发送多次”和“必须一次发送全部”。一次发齐的订单可以包含多个包裹。
+- 红石请求器从 ME 取货时，部分货源在模拟提取时报告整批可用，实际每次只返回一组。CIR 会继续提取，直到当前包裹装满、请求满足或货源无法再供货。测试中，同一订单的 1600 个圆石由 25 个单组包裹变成 3 包（576、576、448）。普通 ME 存储盘在修复前后均为 3 包。不同订单、货源和脉冲仍可分别发货。
 
-详见[验证结果和适用范围](docs/StockBridge-3.5.5.md)。双端均需 CIR 通道 `3.6.1`。
+排查拆包时，可临时在服务端 Java 启动参数中加入 `-Dcir.traceStockBridge=true`，在日志中搜索 `[CIR] ME to Create`，核对订单号、包裹剩余容量与实际提取量。详见[测试记录](TESTING.md)。
 
 ## 注册指令
 
@@ -248,6 +267,9 @@ Create 6.0.10 下，空闲物流桥自动跳过空输入槽扫描。未挂单且
 | `/cir manageGiftCode` | 4 | 打开兑换码管理界面 |
 | `/cir redstoneLinkOptimization <true\|false>` | 4 | 热切换红石终端优化 |
 | `/cir stockBridgePreferNearby [true\|false]` | 4 | 查看或切换物流桥就近补货，默认关闭 |
+| `/cir hideIdle <true\|false>` | 客户端 | 隐藏远处休眠机器的活动部件 |
+| `/cir liteCobble <true\|false>` | 客户端 | 简化大型刷石机的钻头动画和粒子 |
+| `/cir liteBoiler <true\|false>` | 客户端 | 简化锅炉引擎动画和粒子 |
 
 机器运转时执行 `/profile create 200`。在 20 TPS 下，约 10 秒后聊天栏会列出每组总耗时最高的 5 项。优先看每刻毫秒数，偶发卡顿看单次峰值。`/profile create chunkloads minecraft:overworld` 会立即列出主世界的强加载来源与重叠区块。
 
@@ -280,9 +302,7 @@ create  = true    # Create 优化 mixin 总开关
 ### 性能
 
 ```toml
-smartBlockInterval = 3
-chainConveyorInterval = 2
-basinCheckInterval = 5
+extremeOptimizer = false  # 断电机器休眠，修改后重启
 mountedStorageSyncCooldown = 20
 ```
 
@@ -346,7 +366,7 @@ stockBridgePreferNearby = false
 stockBridgeBatchMaxWaitTicks = 200
 ```
 
-`create` 和 `stockBridgeOptimization` 需同时启用。将 `stockBridgeBatchMaxWaitTicks` 设为 **0** 可恢复原版发货逻辑，保留库存缓存与按量预扣。设为 **1–1200** 时，等待达到该刻数后将在下一次 20 刻轮询时尝试发货。缺货或打包机拥堵仍会延迟发货。
+`create` 和 `stockBridgeOptimization` 需同时启用。`stockBridgeBatchMaxWaitTicks` 只控制 AE 向 Create 仓库请求物品时的合并等待。设为 **0** 可恢复该方向的原版发货逻辑，保留库存缓存、按量预扣和反向取货的包裹补取。设为 **1–1200** 时，达到等待上限后将在下一次 20 刻轮询时尝试发货。缺货或打包机拥堵仍会延迟发货。
 
 ### 兑换码数据
 
@@ -357,9 +377,11 @@ stockBridgeBatchMaxWaitTicks = 200
 | 依赖 | 必需性 | 版本 |
 |---|---|---|
 | Minecraft | **必需** | 1.21.1 |
+| Java | **必需** | 21 |
 | NeoForge | **必需** | 21.1+ |
-| Create | **必需** | 6.0.x |
-| NeoForge Carpet | **专用服务端必需**，客户端可选 | ≥ 1.2.0 |
+| Create | **必需** | 6.0.x，推荐 6.0.10 |
+| Sodium | **仅客户端必需** | ≥ 0.8，验证版本为 0.8.13 |
+| [NeoForge Carpet](https://github.com/CIR-Server/NeoForge-Carpet) | **专用服务端必需**，客户端可选 | 最低 1.2.0 正式版，推荐 1.3.0beta |
 | AE2 | 可选 | 19+（用于量子环限制等联动） |
 | Apotheosis | 可选 | 彩虹名称联动所需 |
 | KubeJS | 可选 | 彩虹名称联动所需 |
@@ -367,15 +389,15 @@ stockBridgeBatchMaxWaitTicks = 200
 
 ### 安装步骤
 
-1. 从[发行页面](https://github.com/CIR-Server/Create-CIR-Addition/releases)下载需要的版本，放入 `mods/`；联机时客户端和服务端都需要安装本模组，服务端还必须安装 NeoForge Carpet，客户端安装 Carpet 为可选。
+1. 从[发行页面](https://github.com/CIR-Server/Create-CIR-Addition/releases)下载 `3.7.0beta`，放入客户端和服务端的 `mods/` 目录。客户端需安装 Sodium，专用服务端需安装 NeoForge Carpet。
 2. 启动一次，生成主配置。
 3. 按需调整配置。启动时读取的设置会在下次启动时生效。
 
-AE2、Apotheosis 等属于可选联动，不会因本模组变成必装项。NeoForge Carpet 是服务端必需前置；客户端不装也能进入服务器。
+AE2、Apotheosis 等均为可选联动。客户端未安装 NeoForge Carpet 也能加入服务器。
 
 ## 升级与版本兼容
 
-**3.6.1 仅接受 `3.6.1` 网络协议。** 关闭网络优化也会检查版本。 客户端和服务端必须同时升级。3.6.0、3.5.5 和更早版本均无法与本版联机。专用服务端需要 NeoForge Carpet 1.2.0 正式版或更高版本，客户端可选装。
+**3.7.0beta 仅接受 `3.7.0` 网络协议。** 即使关闭网络优化也会检查版本。请同步更新客户端和服务端并重启，3.6.1 及更早版本无法连接。
 
 升级前请备份世界，移除旧版 CIR Addition JAR。首次加载世界时，若同时安装了 AE2 和 Sable，默认会清理指向 Sable 预留区块的空间锚运算票。若需保留这些票，请在首次启动前关闭 `sableAnchorGuard`。
 
@@ -414,38 +436,56 @@ README 按功能组织，逐版本的改动集中在 [CHANGELOG.md](CHANGELOG.md
 
 # English
 
-Create CIR Addition was originally developed for the CIR server. Features are grouped into Create optimization, Create fixes, new features and mod integrations. Create is required, and multiplayer needs CIR Addition on both client and server. AE2, Apotheosis and other integrations activate only when their required mods are installed.
+Originally built for the CIR server, Create CIR Addition provides performance improvements, compatibility fixes, administration tools and optional integrations for Create modpacks.
 
-> **Compatibility roadmap:** The current release still works with Rolling Gate, but future releases will drop support. NeoForge Carpet is required on the server (optional on the client) and is incompatible with Rolling Gate: [NeoForge Carpet](https://github.com/CIR-Server/NeoForge-Carpet).
+> **3.7.0beta** · Back up your world and test on a copy before upgrading. Update both clients and servers to `3.7.0beta` for protocol `3.7.0`. Check the [installation requirements](#requirements-and-installation) first.
 
 [Create optimization](#create-optimization) · [Create fixes](#create-fixes) · [New features](#new-features) · [Mod integrations](#mod-integrations) · [Commands](#commands) · [Configuration](#configuration) · [Requirements and installation](#requirements-and-installation)
 
 ## Create optimization
 
+### Disconnected machines and client rendering
+
+These options target Create 6.0.10. Use matching CIR builds on both sides. Sodium is required only on the client. NeoForge Carpet is required on dedicated servers and optional on clients.
+
+Set `extremeOptimizer = true` at the top of `config/create_cir_addition.toml` on the server or in single player and restart. This setting defaults to off and has no command. CIR records the powered network when a redstone signal cuts the clutch. After 1200 consecutive stopped ticks without item transfers, it suspends downstream block entity updates and signals watching clients. The original block entities and inventories remain in place. The drive and clutch keep ticking.
+
+- Supported machines use a single water wheel, large water wheel or creative motor with fixed transmission parts, empty horizontal belts or millstones. Machines at chunk edges, extra sources, bearings, gantries, moving structures, physics plots and unrecognized components keep normal updates. Limits are 256 network members and 512 block entities per chunk.
+- A player entering the chunk, block placement or removal, another source, clutch release or a kinetic change wakes the machine. Actual transfers restart the timer. Rapid pulses skip repeated snapshots. After a reload or rebuild, a fresh clutch cut is needed.
+- Client switches default to off and persist independently in `config/create_cir_render.properties`. Use `false` to disable. Changes reload Sodium. Moving between chunks only updates the affected Flywheel instances.
+
+| Client command | Effect |
+|---|---|
+| `/cir hideIdle true` | Hide moving parts of confirmed sleeping machines beyond three chunks. Shows a notice on join. When off, more than five continuous seconds below 60 FPS trigger one hint per connection. |
+| `/cir liteCobble true` | For bearings with at least 16 drills, skip redundant Flywheel callbacks, update drill head rotation at most once per client tick and retain one stone or cobblestone particle burst per rotor per tick. |
+| `/cir liteBoiler true` | Skip off-screen linkage animation on stationary engines when shaders are off. Update linkages once per client tick and keep about one quarter of steam jets and burner particles below tanks. |
+
+The last two options work on running machines. Animation can look less smooth. Sounds, speed, fluids, production and collision behavior are unchanged.
+
 ### Machinery ticks and storage synchronization
 
 | Target | What it does |
 |---|---|
-| `SmartBlockEntity` | Sync packet throttling (1/3), `lazyTick` rate scaled by player distance |
-| `MountedStorageManager` | Longer sync cooldown, fewer repeated packets for mounted storage |
-| `PackageEntity` | Fewer tracking updates for package entities |
+| `SmartBlockEntity` | Forward every third `sendData` call and keep Create’s native `lazyTick` interval |
+| `MountedStorageManager` | Schedule the cooldown once after a sync so later item and fluid changes still reach clients |
 | `BeltBlockEntity` | Skip empty transport loops and empty passenger lists after insertions and reversals |
-| `ChainConveyorBlockEntity` | Chain conveyor tick interval |
-| `BasinBlockEntity` | Basin overflow check interval |
+| `ChainConveyorBlockEntity` | Check downstream capacity at wheel exits. Undeliverable parcels keep circling. Chain spans retain inline frogport delivery without picking a new route |
+| `BasinBlockEntity` | Reuse the outlet within each overflow attempt and keep Create’s normal transfer timing |
 | `FunnelBlockEntity` | Skip known empty leading slots in versioned inventories while preserving filters, slot order and exact amounts |
+| Mechanical arms and brass tunnels | Avoid repeated lookups during arm deliveries to funnels and skip redundant belt lookups for idle brass tunnels |
 | `PumpBlockEntity` | Skip empty pressure callbacks when both pump sides are clean |
 
 Only stationary funnels share a hint about empty slots on the same versioned inventory. Inputs, direct vault edits and rebuilds invalidate it. Unversioned inventories, removed funnels and mounted storage use Create’s original logic. Validation never searches for neighbouring machines.
 
-The intervals are configurable. Increasing them changes update frequency, so tune them for the machinery in your world.
+With NeoEcoAE 21.3.1 and AE2 19.2.20, unchanged basic cells can reuse their listings. Flight Control 0.9.0 with Sable 2.0.6 reuses telemetry lookup methods while checking the current physics body on each refresh.
 
 ### Redstone link optimization
 
 Caches `LinkBehaviour.isAlive()` results per game tick.
 
-Create's `RedstoneLinkNetworkHandler.updateNetworkOf` walks the entire same-frequency network on every call, performing four state lookups per node. With many links, or with chunks loading and unloading repeatedly, this becomes O(n²) work.
+When a network updates several times in one tick, Create repeats the same checks for each link on the frequency. Larger networks amplify that cost.
 
-**Signal timing is unaffected** — `getTransmittedStrength()` is still read live; only the "is this node still alive" check is cached. Worst case, a link destroyed mid-tick leaves the network one tick later.
+Removed and unloaded nodes are checked on each call. Only positive results in the same server level and tick are cached. The transmitted signal is always read live.
 
 Toggle at runtime with `/cir redstoneLinkOptimization true|false`.
 
@@ -465,7 +505,7 @@ java.lang.IllegalArgumentException: Empty stacks are not allowed
 
 Players typically see a "network protocol error" disconnect. The patch filters empty stacks before creating particles.
 
-**Enabled only when Create is exactly `6.0.10`.** Other Create versions skip this fix without changing the optimizations above. Introduced in 3.4.7fix and version-gated since 3.4.8, it is a temporary workaround that can be removed after the upstream bug is fixed.
+**Enabled only on Create `6.0.10`.** This patch first appeared in 3.4.7fix. CIR has checked the Create version before applying it since 3.4.8.
 
 ## New features
 
@@ -581,7 +621,7 @@ Limits, the base exemption radius, and whether the feature is enabled at all are
 
 With AE2 and Sable installed, spatial anchors skip Sable's reserved plot chunks by default. World startup removes stale AE2 anchor ticking tickets for those chunks. Other targets of the same anchor remain intact. Wireless transceivers and Sable's own structure loading are unchanged.
 
-Set `sableAnchorGuard = false` at the top level of `config/create_cir_addition.toml` and restart to disable the guard. AE2 can request tickets again. The guard runs on the server. Multiplayer requires CIR Addition 3.6.1 on both sides.
+Set `sableAnchorGuard = false` at the top level of `config/create_cir_addition.toml` and restart to disable the guard. AE2 can request tickets again. The guard runs on the server.
 
 #### AE2 generator controls
 
@@ -615,8 +655,9 @@ Use `/cir stockBridgePreferNearby` to check the setting. Append `true` or `false
 - On **Create 6.0.10**, CIR groups consecutive AE2 requests for identical items from Create storage. Each bridge checks its queue every 20 ticks. A full package, eight quiet ticks or the configured timeout makes the batch eligible. A single package can carry up to nine ordinary stacks.
 - Shortages and congestion leave unsent quantities in the bridge queue. Separate sources, item components and package limits can still split a shipment.
 - Create redstone requesters keep both native modes. An order that requires all items can still span multiple packages in one pulse.
+- Some ME sources report bulk availability during simulation but return only one stack per extraction. The bridge keeps filling the current package until it is full, the order is complete or the source stops supplying items. In the regression test, one order for 1,600 cobblestone went from 25 single-stack packages to three (576, 576 and 448). Standard ME disks produced three packages in both builds. Separate orders, sources and pulses can still ship separately.
 
-See [validation and limits](docs/StockBridge-3.5.5.md). Both sides require CIR protocol `3.6.1`.
+To investigate split shipments, temporarily add `-Dcir.traceStockBridge=true` to the server JVM arguments. Search the log for `[CIR] ME to Create` and compare order IDs, remaining capacity and actual withdrawals. See the [test notes](TESTING.md).
 
 ## Commands
 
@@ -638,6 +679,9 @@ Use `/cir` for administration and `/profile create` for Create diagnostics.
 | `/cir manageGiftCode` | 4 | Open the gift code management screen |
 | `/cir redstoneLinkOptimization <true\|false>` | 4 | Toggle the redstone link cache at runtime |
 | `/cir stockBridgePreferNearby [true\|false]` | 4 | Query or change local stock preference for Stock Bridge. Off by default |
+| `/cir hideIdle <true\|false>` | Client | Hide the moving parts of distant sleeping machines |
+| `/cir liteCobble <true\|false>` | Client | Reduce animation and particles for large drill arrays |
+| `/cir liteBoiler <true\|false>` | Client | Reduce boiler engine animation and particles |
 
 Run `/profile create 200` while the machines are active. At 20 TPS the top five sites by total time in each group appear in chat after about 10 seconds. Check milliseconds per tick for sustained load and peak time for spikes. `/profile create chunkloads minecraft:overworld` immediately lists forced chunks and overlaps in the Overworld.
 
@@ -670,9 +714,7 @@ Each login reads the settings independently of packet compression. Up to 32 veri
 ### Performance
 
 ```toml
-smartBlockInterval = 3
-chainConveyorInterval = 2
-basinCheckInterval = 5
+extremeOptimizer = false  # Allow disconnected machines to sleep after a restart
 mountedStorageSyncCooldown = 20
 ```
 
@@ -736,7 +778,7 @@ stockBridgePreferNearby = false
 stockBridgeBatchMaxWaitTicks = 200
 ```
 
-Both `create` and `stockBridgeOptimization` must be enabled. Set `stockBridgeBatchMaxWaitTicks` to **0** to use native dispatch while keeping stock caching and partial reservation accounting. Values **1–1200** set the age at which the next 20-tick poll tries to dispatch a partial load. A busy packager or missing stock can delay fulfillment further.
+Enable both `create` and `stockBridgeOptimization`. The `stockBridgeBatchMaxWaitTicks` setting only affects AE requests from Create storage. Set it to **0** for native dispatch in that direction. Stock caching, partial reservation accounting and package filling from ME storage remain active. Values **1–1200** set the age at which the next 20-tick poll tries to dispatch a partial load. A busy packager or missing stock can delay fulfillment further.
 
 ### Gift code data
 
@@ -747,9 +789,11 @@ File: `config/create_cir_addition/gift_codes.json`. Generated on first use; rede
 | Dependency | Required | Version |
 |---|---|---|
 | Minecraft | **Yes** | 1.21.1 |
+| Java | **Yes** | 21 |
 | NeoForge | **Yes** | 21.1+ |
-| Create | **Yes** | 6.0.x |
-| NeoForge Carpet | **Required on dedicated servers**, optional on clients | ≥ 1.2.0 |
+| Create | **Yes** | 6.0.x, recommended 6.0.10 |
+| Sodium | **Required on clients only** | ≥ 0.8, tested with 0.8.13 |
+| [NeoForge Carpet](https://github.com/CIR-Server/NeoForge-Carpet) | **Required on dedicated servers**, optional on clients | Minimum 1.2.0 stable, recommended 1.3.0beta |
 | AE2 | Optional | 19+ (for quantum ring limits and other integrations) |
 | Apotheosis | Optional | Required for rainbow item names |
 | KubeJS | Optional | Required for rainbow item names |
@@ -757,15 +801,15 @@ File: `config/create_cir_addition/gift_codes.json`. Generated on first use; rede
 
 ### Installation steps
 
-1. Download the required build from [Releases](https://github.com/CIR-Server/Create-CIR-Addition/releases) and put it in `mods/`. Multiplayer requires this mod on both the client and server; the server must also have NeoForge Carpet, while the client may install it optionally.
+1. Download `3.7.0beta` from [Releases](https://github.com/CIR-Server/Create-CIR-Addition/releases) and place it in `mods/` on both sides. Install Sodium on clients and NeoForge Carpet on dedicated servers.
 2. Launch once to generate the main config.
 3. Adjust the settings. Startup settings take effect on the next restart.
 
-AE2, Apotheosis and the other integrations remain optional dependencies. NeoForge Carpet is required on the server; clients can join without it.
+AE2, Apotheosis and other integrations are optional. Clients can connect without NeoForge Carpet.
 
 ## Upgrading and version compatibility
 
-**3.6.1 accepts only wire protocol `3.6.1`.** The version check also runs with network optimization disabled. Update clients and servers together. Versions 3.6.0, 3.5.5 and earlier cannot connect to this release. Dedicated servers require NeoForge Carpet 1.2.0 stable or later. Carpet is optional on clients.
+**3.7.0beta accepts only protocol `3.7.0`.** CIR checks the protocol even with network optimization disabled. Update both clients and servers and restart them together. Versions 3.6.1 and earlier cannot connect.
 
 Back up the world and remove the previous CIR Addition JAR before upgrading. With AE2 and Sable installed, the first world load removes spatial anchor ticking tickets targeting Sable's reserved plots by default. To keep those tickets, set `sableAnchorGuard = false` before starting the world.
 

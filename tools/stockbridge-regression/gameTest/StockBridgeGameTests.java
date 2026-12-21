@@ -89,21 +89,23 @@ public final class StockBridgeGameTests {
             return ((KeyCounter) field(bridge, "itemRequests")).get(AEItemKey.of(IRON));
         }
 
-        List<Integer> parcels() {
+        List<Integer> parcels() { return parcels(IRON); }
+
+        List<Integer> parcels(ItemStack requested) {
             List<Integer> result = new ArrayList<>();
-            if (!packager.heldBox.isEmpty()) result.add(contents(packager.heldBox));
-            for (BigItemStack next : packager.queuedExitingPackages) result.add(contents(next.stack));
+            if (!packager.heldBox.isEmpty()) result.add(contents(packager.heldBox, requested));
+            for (BigItemStack next : packager.queuedExitingPackages) result.add(contents(next.stack, requested));
             return result;
         }
 
-        static int contents(ItemStack box) {
+        static int contents(ItemStack box, ItemStack requested) {
             if (!"AE".equals(PackageItem.getAddress(box))) throw new AssertionError("wrong address");
             var slots = PackageItem.getContents(box);
             int total = 0;
             for (int i = 0; i < slots.getSlots(); i++) {
                 var stack = slots.getStackInSlot(i);
                 if (stack.isEmpty()) continue;
-                if (!ItemStack.isSameItemSameComponents(stack, IRON)) throw new AssertionError("mixed item");
+                if (!ItemStack.isSameItemSameComponents(stack, requested)) throw new AssertionError("mixed item");
                 total += stack.getCount();
             }
             return total;
@@ -207,7 +209,32 @@ public final class StockBridgeGameTests {
         redstone(test, false, 640);
     }
 
+    @GameTest(template = "hopper_counter", timeoutTicks = 160)
+    public static void redstoneCobble1600(GameTestHelper test) {
+        redstone(test, false, 1600);
+    }
+
+    @GameTest(template = "hopper_counter", timeoutTicks = 160)
+    public static void redstonePartialCobble1600(GameTestHelper test) {
+        redstone(test, true, 1600);
+    }
+
+    @GameTest(template = "hopper_counter", timeoutTicks = 160)
+    public static void redstoneLimitedExtraction(GameTestHelper test) {
+        redstone(test, false, 1600, true);
+    }
+
+    @GameTest(template = "hopper_counter", timeoutTicks = 160)
+    public static void redstoneLimitedPartial(GameTestHelper test) {
+        redstone(test, true, 1600, true);
+    }
+
     private static void redstone(GameTestHelper test, boolean partial, int demand) {
+        redstone(test, partial, demand, false);
+    }
+
+    private static void redstone(GameTestHelper test, boolean partial, int demand, boolean limited) {
+        ItemStack item = demand == 1600 ? new ItemStack(Items.COBBLESTONE) : IRON;
         var level = test.getLevel();
         var p = test.absolutePos(new BlockPos(1, 3, 1));
         level.setBlockAndUpdate(p.below(2), BuiltInRegistries.BLOCK.get(ResourceLocation.parse("ae2:creative_energy_cell")).defaultBlockState());
@@ -227,34 +254,83 @@ public final class StockBridgeGameTests {
         requester.encodedTargetAdress = "AE";
         requester.allowPartialRequests = partial;
         requester.encodedRequest = com.simibubi.create.content.logistics.stockTicker.PackageOrderWithCrafts.simple(
-                List.of(new BigItemStack(IRON.copy(), demand)));
+                List.of(new BigItemStack(item.copy(), demand)));
         LogisticallyLinkedBehaviour.keepAlive(bridge.behaviour);
         var rig = new Rig(bridge, packager, null);
-        var key = AEItemKey.of(IRON);
+        var key = AEItemKey.of(item);
         var action = appeng.api.networking.security.IActionSource.empty();
+        // An external handler advertises its entire stock but commits only one stack per call.
+        var capped = new MEStorage() {
+            long available;
+
+            @Override public net.minecraft.network.chat.Component getDescription() {
+                return net.minecraft.network.chat.Component.literal("Stack-limited storage");
+            }
+
+            @Override public void getAvailableStacks(KeyCounter stacks) {
+                if (available > 0) stacks.add(key, available);
+            }
+
+            @Override public long extract(appeng.api.stacks.AEKey wanted, long amount, Actionable mode,
+                                          appeng.api.networking.security.IActionSource who) {
+                if (!wanted.equals(key)) return 0;
+                long taken = Math.min(available, amount);
+                if (mode == Actionable.MODULATE) {
+                    taken = Math.min(64, taken);
+                    available -= taken;
+                }
+                return taken;
+            }
+        };
         test.runAtTickTime(42, () -> {
             test.assertTrue(bridge.getMainNode().isActive(), "no powered ME connection");
+            if (limited) {
+                capped.available = 23;
+                bridge.getMainNode().getGrid().getStorageService().addGlobalStorageProvider(mounts -> mounts.mount(capped));
+                return;
+            }
             var storage = bridge.getMainNode().getGrid().getStorageService().getInventory();
             test.assertTrue(storage.insert(key, 23, Actionable.MODULATE, action) == 23, "could not fill ME drive");
         });
         test.runAtTickTime(56, () -> {
-            test.assertTrue(requester.getAccurateSummary().getCountOf(IRON) == 23, "requester cannot see ME items");
+            test.assertTrue(requester.getAccurateSummary().getCountOf(item) == 23, "requester cannot see ME items");
             requester.triggerRequest();
-            System.out.println("STOCK-BRIDGE redstone partial=" + partial + " demand=" + demand + " first=" + rig.parcels());
-            test.assertTrue(rig.parcels().equals(partial ? List.of(23) : List.of()), "wrong first pulse");
+            System.out.println("STOCK-BRIDGE redstone partial=" + partial + " demand=" + demand + " first=" + rig.parcels(item));
+            test.assertTrue(rig.parcels(item).equals(partial ? List.of(23) : List.of()), "wrong first pulse");
             test.assertTrue(rig.pending() == 0, "REDSTONE entered RESTOCK");
         });
         test.runAtTickTime(81, () -> {
+            if (limited) {
+                capped.available += demand - 23;
+                bridge.getMainNode().getGrid().getStorageService().invalidateCache();
+                return;
+            }
             var storage = bridge.getMainNode().getGrid().getStorageService().getInventory();
             test.assertTrue(storage.insert(key, demand - 23, Actionable.MODULATE, action) == demand - 23, "could not refill ME drive");
         });
         test.runAtTickTime(115, () -> {
-            test.assertTrue(rig.parcels().equals(partial ? List.of(23) : List.of()), "delivery without pulse");
+            test.assertTrue(rig.parcels(item).equals(partial ? List.of(23) : List.of()), "delivery without pulse");
             requester.triggerRequest();
-            System.out.println("STOCK-BRIDGE redstone partial=" + partial + " demand=" + demand + " second=" + rig.parcels());
-            var expected = partial ? List.of(23, 41) : demand == 640 ? List.of(576, 64) : List.of(64);
-            test.assertTrue(rig.parcels().equals(expected), "wrong second pulse");
+            System.out.println("STOCK-BRIDGE redstone partial=" + partial + " demand=" + demand + " limited=" + limited + " second=" + rig.parcels(item));
+            List<Integer> expected = demand == 1600
+                    ? partial ? List.of(23, 576, 576, 425) : List.of(576, 576, 448)
+                    : partial ? List.of(23, 41) : demand == 640 ? List.of(576, 64) : List.of(64);
+            if (limited && (BASELINE || Boolean.getBoolean("stockbridge.beforePullFix"))) {
+                expected = new java.util.ArrayList<>();
+                if (partial) expected.add(23);
+                int left = demand - (partial ? 23 : 0);
+                while (left > 0) {
+                    expected.add(Math.min(left, 64));
+                    left -= 64;
+                }
+            }
+            test.assertTrue(rig.parcels(item).equals(expected), "wrong second pulse");
+            test.assertTrue(capped.available == 0, "capped stock left behind");
             test.assertTrue(rig.pending() == 0, "duplicate pipeline");
+            var storage = bridge.getMainNode().getGrid().getStorageService().getInventory();
+            test.assertTrue(storage.extract(key, 1, Actionable.SIMULATE, action) == 0, "stock left in ME");
+            for (int i = 0; i < bridge.getInv().extractW.getSlots(); i++)
+                test.assertTrue(bridge.getInv().extractW.getStackInSlot(i).isEmpty(), "stock left on bridge");
             test.succeed();
         });
     }

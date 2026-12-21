@@ -1,8 +1,7 @@
 package com.cirserver.createciraddition.mixin;
 
-import com.cirserver.createciraddition.CreateCIRAddition;
-import net.neoforged.api.distmarker.Dist;
-import net.neoforged.fml.loading.FMLEnvironment;
+import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
+import net.minecraft.world.entity.Entity;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Pseudo;
 import org.spongepowered.asm.mixin.injection.At;
@@ -18,8 +17,8 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
  * the client throws {@code IllegalStateException: Cannot send clientbound payloads on the
  * client} and the game dies with "Ticking entity".
  *
- * <p>The helper is the single funnel for that packet, so cancel it on the client only. Dedicated
- * servers never match this branch and keep their normal sync behaviour.
+ * <p>Inspect the entity's logical side. A single-player server also runs in the client JVM
+ * and must deliver its contraption and mounted-storage updates to the local player.
  */
 @Pseudo
 @Mixin(
@@ -33,11 +32,7 @@ public class MixinNeoForgeNetworkHelper {
       cancellable = true,
       require = 0
    )
-   private void cir$skipClientboundOnClient(CallbackInfo ci) {
-      if (FMLEnvironment.dist == Dist.CLIENT) {
-         CreateCIRAddition.LOGGER.debug(
-            "Create CIR Addition: suppressed clientbound contraption payload on client");
-         ci.cancel();
-      }
+   private void cir$skipClientboundOnClient(Entity entity, CustomPacketPayload payload, CallbackInfo ci) {
+      if (entity.level().isClientSide) ci.cancel();
    }
 }

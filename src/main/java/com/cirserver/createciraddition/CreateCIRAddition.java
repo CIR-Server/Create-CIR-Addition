@@ -40,7 +40,7 @@ public class CreateCIRAddition {
    // Filled from the mod container in the constructor so it can never drift from the toml version.
    public static String VERSION = "dev";
    // Both sides negotiate this version for the required CIR payloads.
-   public static final String NETWORK_VERSION = "3.6.1";
+   public static final String NETWORK_VERSION = "3.7.0";
    public static final Logger LOGGER = LogManager.getLogger();
 
    public CreateCIRAddition(IEventBus modEventBus, ModContainer modContainer) {
@@ -77,6 +77,10 @@ public class CreateCIRAddition {
       // Keep a required versioned channel even with compression off. ClientNetworkHandler
       // checks the network switch before processing a compressed packet.
       PayloadRegistrar registrar = event.registrar(MOD_ID).versioned(NETWORK_VERSION);
+      registrar.playToClient(com.cirserver.createciraddition.network.MachineSleepPayload.TYPE,
+            com.cirserver.createciraddition.network.MachineSleepPayload.CODEC,
+            (payload, context) -> context.enqueueWork(() ->
+               com.cirserver.createciraddition.client.IdleMachines.accept(payload)));
       registrar.playBidirectional(CompressedPayload.TYPE, CompressedPayload.STREAM_CODEC, ClientNetworkHandler::handle);
 
       if (!ModuleManager.isEnabled("network")) {

@@ -44,6 +44,20 @@ public final class SableAnchorGuard {
         }
     }
 
+    /** Independent of the AE2 setting. Unknown plot bounds are not safe for machine sleep. */
+    public static boolean confirmedTerrain(ServerLevel level, ChunkPos pos) {
+        if (!net.neoforged.fml.ModList.get().isLoaded("sable")) return true;
+        try {
+            var api = Access.API;
+            if (api == null) return false;
+            Object container = api.container.invoke(level);
+            return container != null && !(boolean) api.inBounds.invoke(container, pos.x, pos.z);
+        } catch (Throwable error) {
+            warn(error);
+            return false;
+        }
+    }
+
     public static boolean blocks(ServerLevel level, ChunkPos target) {
         Object container = plots(level);
         return container != null && reserved(container, target.x, target.z);

@@ -26,6 +26,19 @@ public class CirMixinPlugin implements IMixinConfigPlugin {
 
     @Override
     public boolean shouldApplyMixin(String targetClassName, String mixinClassName) {
+        if (mixinClassName.contains(".mixin.sleep.") || mixinClassName.endsWith(".MixinIdleBrassTunnel")
+                || mixinClassName.endsWith(".MixinChainConveyorBlockEntity")
+                || mixinClassName.endsWith(".MixinBasinBlockEntity")
+                || mixinClassName.endsWith(".MixinArmFunnel")) {
+            return "6.0.10".equals(modVersion("create"));
+        }
+        if (mixinClassName.endsWith(".MixinBasicCellListing")) {
+            return "19.2.20".equals(modVersion("ae2")) && "21.3.1".equals(modVersion("neoecoae"));
+        }
+        if (mixinClassName.endsWith(".MixinFlightControllerTelemetry")
+                || mixinClassName.endsWith(".MixinFlightAttitudeTelemetry")) {
+            return "0.9.0".equals(modVersion("create_flight_control")) && "2.0.6".equals(modVersion("sable"));
+        }
         if (mixinClassName.endsWith(".MixinBulkFermenterInventory")) {
             String cdg = modVersion("createdieselgenerators");
             return "6.0.10".equals(modVersion("create"))
@@ -43,6 +56,7 @@ public class CirMixinPlugin implements IMixinConfigPlugin {
         }
         if (mixinClassName.endsWith(".MixinStockBridgePlan") || mixinClassName.endsWith(".MixinStockBridgeRequests")
                 || mixinClassName.endsWith(".MixinStockBridgeNative") || mixinClassName.endsWith(".MixinStockBridgePanel")
+                || mixinClassName.endsWith(".MixinStockBridgePull")
                 || mixinClassName.endsWith(".MixinStockBridgeInventory")) {
             return "6.0.10".equals(modVersion("create")) && CompatibilityPatches.enableStockBridge(
                     modVersion("createstockbridge"), true, modVersion("ae2") != null);
@@ -137,6 +151,10 @@ public class CirMixinPlugin implements IMixinConfigPlugin {
     @Override
     public void postApply(String targetClassName, ClassNode targetClass,
                           String mixinClassName, IMixinInfo mixinInfo) {
-        // 无
+        if (mixinClassName.endsWith(".MixinBasicCellListing")) {
+            // The optional interface must only be linked with the verified NeoEcoAE API present.
+            String listing = "cn/dancingsnow/neoecoae/grid/storage/listing/StorageListingVersion";
+            if (!targetClass.interfaces.contains(listing)) targetClass.interfaces.add(listing);
+        }
     }
 }

@@ -1,43 +1,31 @@
 package com.cirserver.createciraddition.mixin;
 
 import com.cirserver.createciraddition.config.ModuleManager;
+import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
+import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
+import com.llamalad7.mixinextras.sugar.Local;
+import com.simibubi.create.content.processing.basin.BasinBlockEntity;
+import com.simibubi.create.foundation.blockEntity.behaviour.BehaviourType;
+import com.simibubi.create.foundation.blockEntity.behaviour.BlockEntityBehaviour;
+import net.minecraft.core.BlockPos;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.level.BlockGetter;
+import net.minecraft.world.level.block.entity.BlockEntity;
 import org.spongepowered.asm.mixin.Mixin;
-import org.spongepowered.asm.mixin.Pseudo;
-import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
-import org.spongepowered.asm.mixin.injection.Inject;
-import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
-@Pseudo
-@Mixin(
-   targets = {"com.simibubi.create.content.processing.basin.BasinBlockEntity"},
-   remap = false
-)
-public class MixinBasinBlockEntity {
-   @Unique
-   private int cir$overflowCheckCounter = 0;
-   @Unique
-   private static final int CHECK_INTERVAL = 5;
-
-   public MixinBasinBlockEntity() {
-   }
-
-   @Inject(
-      method = {"tryClearingSpoutputOverflow"},
-      at = {@At("HEAD")},
-      cancellable = true,
-      require = 0
-   )
-   private void cir$onTryClearingOverflow(CallbackInfo ci) {
-      if (ModuleManager.isEnabled("create")) {
-         this.cir$overflowCheckCounter++;
-         if (this.cir$overflowCheckCounter >= 2147483646) {
-            this.cir$overflowCheckCounter = 0;
-         }
-
-         if (this.cir$overflowCheckCounter % 5 != 0) {
-            ci.cancel();
-         }
-      }
-   }
+@Mixin(value = BasinBlockEntity.class, remap = false)
+abstract class MixinBasinBlockEntity {
+    // Both behaviour lookups follow the same outlet lookup with no transfer in between.
+    // Reuse only during this call, including when the outlet is changed next tick.
+    @WrapOperation(method = "tryClearingSpoutputOverflow", require = 2, at = @At(value = "INVOKE",
+        target = "Lcom/simibubi/create/foundation/blockEntity/behaviour/BlockEntityBehaviour;get(Lnet/minecraft/world/level/BlockGetter;Lnet/minecraft/core/BlockPos;Lcom/simibubi/create/foundation/blockEntity/behaviour/BehaviourType;)Lcom/simibubi/create/foundation/blockEntity/behaviour/BlockEntityBehaviour;"))
+    private BlockEntityBehaviour cir$useOutlet(BlockGetter level, BlockPos pos, BehaviourType<?> type,
+            Operation<BlockEntityBehaviour> original, @Local BlockEntity outlet) {
+        if (level instanceof ServerLevel && outlet.getLevel() == level && !outlet.isRemoved()
+                && outlet.getBlockPos().equals(pos) && ModuleManager.isEnabled("create")) {
+            return BlockEntityBehaviour.get(outlet, type);
+        }
+        return original.call(level, pos, type);
+    }
 }

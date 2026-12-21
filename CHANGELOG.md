@@ -1,5 +1,41 @@
 # Changelog
 
+## 3.7.0beta (2026-12-21)
+
+### 中文
+
+**升级要求**　客户端和服务端需同步更新至 `3.7.0beta`，网络协议为 `3.7.0`。客户端需要 Sodium 0.8+。专用服务端需要 NeoForge Carpet 1.2.0 正式版或更高版本，推荐 1.3.0beta。建议在存档副本上测试。
+
+#### 物流与同步
+
+- 修复红石请求器从部分 ME 货源取货时每组拆成一包的问题。模拟可批量提取、实际每次只返回一组时，物流桥会在当前包裹内补取。测试中，单次请求 1600 个圆石由 25 包减少至 3 包（576、576、448）。保留“允许发送多次”和“必须一次发送全部”，不同订单或脉冲仍独立处理。
+- 锁链传动轮在包裹经过出口时检查下游容量。无路或拥堵时包裹继续绕轮，进入直链后暂停选路。沿途青蛙港收件和反转照常工作。
+- 修复动态结构库存同步冷却反复重置、单人游戏误拦截动态结构同步包的问题。恢复 Create 原有的延迟更新周期和工作盆溢出处理频率。
+- 减少动力臂向漏斗投递、空闲黄铜隧道、红石终端、基础 ME 存储元件和飞控仪表的重复查询。
+
+#### 机器休眠与客户端渲染
+
+- 新增 `extremeOptimizer`，默认关闭。使用 Create 6.0.10 时，符合条件的单区块、单动力源机器在离合器持续断开、下游停稳且没有物品进出 1200 刻后可暂停更新。修改配置后需重启。
+- 新增三个默认关闭的客户端开关。`/cir hideIdle true` 隐藏超过 3 个区块外已休眠机器的活动部件。`/cir liteCobble true` 和 `/cir liteBoiler true` 分别简化大型钻头阵列和锅炉的动画与粒子。用 `false` 关闭。
+- 跳过空传送带的物品绘制，减少刷石机重复绘制和视野外锅炉连杆计算。修复安装 Sable 时休眠机器留下过期 Flywheel 模型索引的问题。
+
+### English
+
+**Upgrade requirements**　Update clients and servers together to `3.7.0beta` for protocol `3.7.0`. Clients require Sodium 0.8+. Dedicated servers require NeoForge Carpet 1.2.0 stable or later. We recommend 1.3.0beta. Test on a copy of your world.
+
+#### Logistics and synchronization
+
+- Fixed single-stack shipments when redstone requesters pull from ME sources that report bulk availability but release one stack per call. Stock Bridge now fills the current package before shipping. In the regression test, one request for 1,600 cobblestone went from 25 packages to three (576, 576 and 448). Both request modes remain available. Separate orders and pulses stay independent.
+- Chain conveyors check downstream capacity as a package reaches a wheel exit. Packages circle the wheel when a route is missing or congested. Routing pauses on straight spans while inline frogports and reversals keep working.
+- Fixed a mounted storage cooldown that could block later updates and a packet filter that dropped contraption updates in single player. Restored Create’s normal lazy tick intervals and basin overflow timing.
+- Reduced repeated lookups during arm deliveries to funnels and in idle brass tunnels, redstone links, basic ME storage cells and flight instruments.
+
+#### Machine sleep and client rendering
+
+- Added `extremeOptimizer` for eligible single-chunk machines with one power source on Create 6.0.10. Downstream block entities can sleep after 1,200 stationary ticks with the clutch disengaged and no item transfers. The option defaults to off and requires a restart.
+- Added three opt-in client commands. `/cir hideIdle true` hides moving parts of sleeping machines beyond three chunks. `/cir liteCobble true` and `/cir liteBoiler true` simplify animations and particles for large drill arrays and boilers. Use `false` to disable each option.
+- Skipped item rendering on empty belts, reduced duplicate drill draws and cut off-screen boiler linkage work. Fixed stale Flywheel entries for sleeping machines when Sable is installed.
+
 ## 3.6.1 (2026-12-19)
 
 ### 中文

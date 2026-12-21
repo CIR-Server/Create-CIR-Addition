@@ -1,5 +1,44 @@
 # Compatibility regression checks
 
+## Create 6.0.10 machine tests
+
+### 休眠与唤醒
+
+使用 Java 21、Minecraft 1.21.1 和 NeoForge 21.1.267。在隔离环境将 `tools/extreme-regression/gameTest` 中的测试类加入 NeoForge Carpet 的 `gameTest` 测试模组，沿用 `neoforge_carpet_test` 命名空间和 `hopper_counter` 模板。仅在全新测试世界运行，这些用例会在模板范围以外搭建机器。生产模组不加载这两个类。
+
+1. 两端使用同一份 CIR。先用默认配置运行，再在测试服务端 `config/create_cir_addition.toml` 顶层写入 `extremeOptimizer = true` 并重启。服务端无需 Sodium。
+2. 检查单动力源、离合器、32 根轴与磨石。断开不足 1200 刻时不能休眠。库存实写应唤醒，恢复供能后检查转速和库存。空传送带的输入也应唤醒机器。
+3. 分别检查跨区块、独立第二动力源、周期脉冲、轴承和起重机。它们均应保持正常更新。待机后进入区块、增删方块、新增动力源或使离合器复位均应解除休眠。快速脉冲结束时可能跳过最后一次断开，直到下次有效断开前仍按 Create 原逻辑运行。
+4. 运行同步包编解码、距离和帧率边界用例。另用实际客户端检查已休眠轴的 Flywheel 模型。实测距离 4 个区块时模型移除，回到 3 个区块显示。再次离开并恢复供能，客户端从暂停状态恢复正常方块实体更新，轴转速从 0 恢复到 16 RPM，模型可见。
+
+独立运行 Carpet 通过 166 项。额外加载 Create、CIR、Sable、航空学、飞控学、柴油动力、灾变、警卫村民及其他测试依赖，加入机器用例和 Carpet 的 CMS 475 回归用例，开启和关闭机器休眠与轴承碰撞优化各通过 176 项。两套蓝图的简化碰撞体从 196 个降到 169 个，保留了 168 个动力钻头。在前后两段采样区间，每台分别产出 14,788 和 3,808 个圆石。两段长度不同，只与关闭优化时的对应区间对照。
+
+### 近距离渲染对照
+
+隔离客户端加载 Create 6.0.10、Flywheel 1.0.6、Sodium 0.8.13 和 Create Better FPS 1.1.5。每个场景固定相机，在渲染帧结束时记录相邻帧时间差，每档 160 个游戏刻，约 8 秒。第一轮先开后关，复测加入 Sable 2.0.6，先关后开。数值单位为毫秒，越低越好。
+
+| 运行场景 | 关闭时中位数 | 开启时中位数 | 关闭时 P95 | 开启时 P95 |
+|---|---:|---:|---:|---:|
+| [475 号刷石机](https://www.creativemechanicserver.com/detail/475/) 无外壳版，168 个钻头，`liteCobble` | 2.35 | 1.45 | 13.22 | 3.70 |
+| 同一刷石机，加入 Sable | 4.18 | 1.74 | 17.14 | 4.31 |
+| 8 台锅炉，72 个超级加热燃烧室，144 台引擎，`liteBoiler` | 2.34 | 1.81 | 15.02 | 11.41 |
+| 同一锅炉阵列，加入 Sable | 2.23 | 1.91 | 15.40 | 12.65 |
+
+刷石机下半部浸水，五个工作盆各装 1 B 岩浆。锅炉使用创造模式持续供热，未模拟乙醇吸管供料。开启后钻头自转和引擎连杆的动画最多每游戏刻更新一次，粒子更少。实际收益随视角、光影和模组组合变化。帧时间只反映该客户端场景，无法据此推算生产服 MSPT。服务端用例检查休眠期间正常方块实体更新是否停止及唤醒行为，未测量整服负载。
+
+Sable 2.0.6 可能在删除 Flywheel 实例后保留按位置查询的旧引用。复测时同时检查活动实例和位置索引，两者都应在距离 4 区块时消失，回到 3 区块或机器恢复供能后重建。
+
+### 物流桥、传动轮和存储回归
+
+- 使用 Create 6.0.10、Stock Bridge 0.2.0、AE2 19.2.20 和 `tools/stockbridge-regression/gameTest`。编译可选存储测试时加入 NeoEcoAE 21.3.1。用 `-Dstockbridge.beforePullFix=true` 对照 3.6.1，或禁用 `stockBridgeOptimization` 并加 `-Dstockbridge.baseline=true` 检验关闭路径。
+- 用红石请求器请求 1600 圆石。普通盘在修改前后均发 576、576、448。测试货源模拟时报告全部可用数量，提交时每次最多返回 64。原有逻辑发出 25 包，修复后发出 3 包。允许部分发货时，首个脉冲只有 23 个可发，补货后再触发一次应发 576、576、425。验证地址、库存、打包机缓冲与发货总量。
+- 如需追查现场的单组拆包，在服务端 Java 启动参数中加入 `-Dcir.traceStockBridge=true`，按 `[CIR] ME to Create` 查看订单号、未完成数量、包裹可用容量、实际提取量和是否走补取路径。排查后移除此参数。多次脉冲或多个货源可能产生独立的单组请求。
+- 物流测试组启用和禁用 `stockBridgeOptimization` 各通过 21 项。NeoEcoAE 存储测试仅在启用且装有联动模组的测试组运行。静态回归使用相同 Java 21 编译参数下的修改前源码作为比较基准，1,089 项通过。
+- 传动轮测试覆盖空路由表、出口角度、地址不匹配、下游满载及恢复、在途不重新选路、到站交接、反转和直链青蛙港收件。工作盆测试会在两次输出之间替换容器，挂载存储测试检查 8、20、40 刻倒计时均可归零。
+- 基础 ME 存储元件测试检查空闲与模拟提取不会重复列举，实写、取出、等量换物、清空与换盘均会更新列表。飞控学搭配 Sable 时，地面高度控制器必须保持无物理结构状态。
+
+## Static regression harnesses
+
 `tools/compatibility-regression/src/CompatibilityRegression.java` is a standalone Java 21 static regression harness. It reads class files with ASM and does not launch Minecraft or execute third-party mod classes. Both standalone harnesses live outside Gradle's JUnit source set because they require explicitly supplied mod JARs and are invoked manually; a successful Gradle build does not mean these harnesses were run.
 
 Compile it with the project's runtime dependencies (ASM core/tree/analysis/util included) and compiled main classes on the classpath. Run:

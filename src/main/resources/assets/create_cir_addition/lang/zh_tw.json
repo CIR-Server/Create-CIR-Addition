@@ -106,5 +106,14 @@
   "cir.chunkloads.contraption": "動態結構上的動力載入器 · [%s]（%s）",
   "cir.chunkloads.identifier": "%s（%s）",
   "cir.chunkloads.named": "%s（%s）",
-  "cir.chunkloads.structure": "%s · %s 位於 [%s]"
+  "cir.chunkloads.structure": "%s · %s 位於 [%s]",
+  "cir.idle.on": "[CIR]非工作狀態的機械動力機器將不再渲染，以提升用戶端幀率，使用指令 /cir hideIdle true 或 false 進行切換。只隱藏 3 個區塊外已休眠機器的活動部件。",
+  "cir.idle.off": "[CIR]已恢復休眠機器的渲染。",
+  "cir.idle.hint": "[CIR]幀率持續低於 60 FPS 超過 5 秒，可使用 /cir hideIdle true 隱藏遠處休眠機器的活動部件。",
+  "cir.idle.unsaved": "[CIR]寫入 create_cir_render.properties 失敗，本次設定僅在目前遊戲中有效。",
+  "cir.idle.unavailable": "[CIR]渲染切換失敗，請查閱用戶端日誌，確認 Create 6.0.10、Sodium 和 Flywheel 正常載入。",
+  "cir.boiler.on": "[CIR]已精簡鍋爐蒸汽、燃燒室粒子和引擎動畫。",
+  "cir.boiler.off": "[CIR]已恢復鍋爐完整特效。",
+  "cir.cobble.on": "[CIR]已精簡大型軸承刷石機的石屑粒子和鑽頭動畫。",
+  "cir.cobble.off": "[CIR]已恢復刷石機完整特效。"
 }

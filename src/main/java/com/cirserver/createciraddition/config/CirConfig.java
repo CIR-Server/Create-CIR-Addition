@@ -37,6 +37,17 @@ public class CirConfig {
       "Delay before the first retry in milliseconds. The second delay is twice as long."
    ).defineInRange("authBackoffMs", 500, 100, 2000);
    public static final BooleanValue CREATE_ENABLED = BUILDER.comment("Enable Create mod optimization module").define("create", true);
+   public static final BooleanValue EXTREME_OPTIMIZER = BUILDER.comment(
+      "Opt in to sleeping isolated fixed Create machines after 1200 uninterrupted ticks behind a powered clutch.",
+      "Server authoritative. Requires matching CIR clients. File only, fully restart the game/server after editing."
+   ).gameRestart().define("extremeOptimizer", false);
+   private static volatile boolean extremeEnabled;
+   private static boolean extremeLatched;
+
+   public static boolean extremeEnabled() {
+      return extremeEnabled;
+   }
+
    public static final BooleanValue STOCK_BRIDGE_PREFER_NEARBY = BUILDER.comment(
       "Prefer local Create stock over a remote ME bridge in the same logistics network.",
       "Only the requester chunk and its four side neighbours qualify. No chunk loading.",
@@ -44,6 +55,7 @@ public class CirConfig {
    ).define("stockBridgePreferNearby", false);
    public static final BooleanValue STOCK_BRIDGE_OPTIMIZATION = BUILDER.comment(
       "Optimize Create Stock Bridge 0.2.0 inventory snapshots and skip unchanged poll remounts.",
+      "Fill a single Create parcel when a simulated bulk ME withdrawal commits only one stack per call.",
       "Server worlds only. Keeps the 20-tick poll and subtracts only the requested quantity on reservations."
    ).define("stockBridgeOptimization", true);
    public static final IntValue STOCK_BRIDGE_BATCH_MAX_WAIT = BUILDER.comment(
@@ -60,8 +72,6 @@ public class CirConfig {
       .defineInRange("benefitThreshold", 0.9, 0.5, 1.0);
    public static final IntValue SMART_BLOCK_SYNC_INTERVAL = BUILDER.comment("SmartBlockEntity sync interval (ticks)")
       .defineInRange("smartBlockInterval", 3, 1, 20);
-   public static final IntValue CHAIN_CONVEYOR_INTERVAL = BUILDER.comment("ChainConveyor tick interval").defineInRange("chainConveyorInterval", 2, 1, 10);
-   public static final IntValue BASIN_CHECK_INTERVAL = BUILDER.comment("Basin overflow check interval (ticks)").defineInRange("basinCheckInterval", 5, 1, 20);
    public static final IntValue MOUNTED_STORAGE_SYNC_COOLDOWN = BUILDER.comment(
          "MountedStorageManager sync cooldown (ticks). Default=8 in Create, we increase to reduce sync overhead"
       )
@@ -168,7 +178,13 @@ public class CirConfig {
 
    @SubscribeEvent
    static void onLoad(ModConfigEvent event) {
+      if (event.getConfig().getSpec() != SPEC) return;
       config = event.getConfig();
+      if (!extremeLatched && event instanceof ModConfigEvent.Loading) {
+         extremeEnabled = EXTREME_OPTIMIZER.get();
+         extremeLatched = true;
+         CreateCIRAddition.LOGGER.info("Create CIR Addition: extremeOptimizer={} (restart only)", extremeEnabled);
+      }
       ModuleManager.setEnabled("network", (Boolean)NETWORK_ENABLED.get());
       ModuleManager.setEnabled("create", (Boolean)CREATE_ENABLED.get());
       // 配置（重新）加载后丢掉彩虹名字的目标缓存，让下次访问重读列表
