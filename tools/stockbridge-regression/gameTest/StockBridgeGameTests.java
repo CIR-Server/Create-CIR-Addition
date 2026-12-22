@@ -1,6 +1,13 @@
 package stockbridge_test;
 
 import appeng.api.config.Actionable;
+import appeng.api.crafting.IPatternDetails;
+import appeng.api.crafting.PatternDetailsHelper;
+import appeng.api.networking.crafting.CalculationStrategy;
+import appeng.api.networking.crafting.ICraftingPlan;
+import appeng.api.networking.crafting.ICraftingProvider;
+import appeng.api.networking.crafting.ICraftingSimulationRequester;
+import appeng.api.stacks.GenericStack;
 import appeng.api.stacks.AEItemKey;
 import appeng.api.stacks.KeyCounter;
 import appeng.api.storage.MEStorage;
@@ -386,6 +393,131 @@ public final class StockBridgeGameTests {
             test.assertTrue(visible.get(key) == (BASELINE ? 0 : 59) && visible.get(AERemoteItemKey.of(named)) == 7,
                     "wrong count or mismatched component");
             test.succeed();
+        });
+    }
+
+    @GameTest(template = "hopper_counter", batch = "stock_bridge_craft_first", timeoutTicks = 320)
+    public static void craftBeforePartialRemoteStock(GameTestHelper test) {
+        if (Boolean.getBoolean("stockbridge.beforePullFix") || !net.neoforged.fml.ModList.get().isLoaded("create_cir_addition")) {
+            test.succeed();
+            return;
+        }
+        var rig = setup(test, 23);
+        var level = test.getLevel();
+        var p = rig.bridge.getBlockPos().below();
+        level.setBlockAndUpdate(p.below(), BuiltInRegistries.BLOCK.get(ResourceLocation.parse("ae2:creative_energy_cell")).defaultBlockState());
+        level.setBlockAndUpdate(p, BuiltInRegistries.BLOCK.get(ResourceLocation.parse("ae2:drive")).defaultBlockState());
+        var drive = (appeng.blockentity.storage.DriveBlockEntity) level.getBlockEntity(p);
+        drive.getInternalInventory().setItemDirect(0, new ItemStack(BuiltInRegistries.ITEM.get(ResourceLocation.parse("ae2:item_storage_cell_1k"))));
+        test.runAtTickTime(55, () -> {
+            var server = level.getServer();
+            var commands = server.getCommands().getDispatcher();
+            var source = server.createCommandSourceStack();
+            String toggle = "cir stockBridgePreferCrafting";
+            for (String suffix : List.of("", " false")) {
+                test.assertTrue(commands.parse(toggle + suffix, source.withPermission(1)).getReader().canRead(),
+                        "permission level 1 could access crafting preference");
+            }
+            var node = rig.bridge.getMainNode().getNode();
+            test.assertTrue(node != null && node.isActive(), "bridge offline");
+            var crafting = node.getGrid().getCraftingService();
+            var storage = node.getGrid().getStorageService();
+            var action = appeng.api.networking.security.IActionSource.empty();
+            var requester = new ICraftingSimulationRequester() {
+                @Override public appeng.api.networking.security.IActionSource getActionSource() { return action; }
+                @Override public appeng.api.networking.IGridNode getGridNode() { return node; }
+            };
+            var iron = AEItemKey.of(IRON);
+            var raw = AEItemKey.of(Items.RAW_IRON);
+            var remote = AERemoteItemKey.of(IRON);
+            var virtual = VirtualPattern.of(iron);
+            var recipe = PatternDetailsHelper.decodePattern(PatternDetailsHelper.encodeProcessingPattern(
+                    List.of(new GenericStack(raw, 1)), List.of(new GenericStack(iron, 1))), level);
+            var block = AEItemKey.of(Items.IRON_BLOCK);
+            var compact = PatternDetailsHelper.decodePattern(PatternDetailsHelper.encodeProcessingPattern(
+                    List.of(new GenericStack(iron, 9)), List.of(new GenericStack(block, 1))), level);
+            var provider = new ICraftingProvider() {
+                @Override public List<IPatternDetails> getAvailablePatterns() { return List.of(recipe, compact); }
+                @Override public boolean isBusy() { return false; }
+                @Override public boolean pushPattern(IPatternDetails pattern, KeyCounter[] inputs) {
+                    throw new AssertionError("simulation submitted a pattern");
+                }
+            };
+            test.assertTrue(storage.getInventory().insert(raw, 64, Actionable.MODULATE, action) == 64, "missing raw iron");
+            test.assertTrue(storage.getInventory().insert(iron, 18, Actionable.MODULATE, action) == 18, "missing ME ingots");
+            storage.invalidateCache();
+            test.assertTrue(storage.getCachedInventory().get(remote) == 23, "bridge did not expose 23 remote iron");
+            crafting.addGlobalCraftingProvider(provider);
+            var patterns = crafting.getCraftingFor(iron);
+            test.assertTrue(patterns.size() == 2 && patterns.iterator().next() == virtual, "expected bridge priority first");
+
+            record Order(AEItemKey output, int count, int crafted, int shipped, String change, CalculationStrategy strategy) {
+                Order(AEItemKey output, int count, int crafted, int shipped, String change) {
+                    this(output, count, crafted, shipped, change, CalculationStrategy.REPORT_MISSING_ITEMS);
+                }
+            }
+            var orders = BASELINE ? List.of(new Order(iron, 64, 41, 23, ""), new Order(iron, 23, 0, 23, "")) : List.of(
+                    new Order(iron, 64, 64, 0, ""),          // default on
+                    new Order(iron, 16, 0, 16, ""),          // surplus
+                    new Order(iron, 23, 0, 23, ""),          // exact match
+                    new Order(iron, 80, 64, 16, ""),         // material shortage
+                    new Order(iron, 100, 64, 23, "", CalculationStrategy.CRAFT_LESS),
+                    new Order(block, 4, 0, 18, ""),          // 36 minus 18 already in ME
+                    new Order(block, 8, 54, 0, ""),          // 72 minus 18 already in ME
+                    new Order(iron, 64, 41, 23, " false"),   // original priority
+                    new Order(iron, 64, 64, 0, " true"),
+                    new Order(iron, 23, 0, 23, ""));         // only the virtual pattern remains
+            class Plans {
+                int next;
+                void start() {
+                    var order = orders.get(next);
+                    try {
+                        test.assertTrue(commands.execute(toggle + order.change(), source.withPermission(2)) == 1,
+                                "permission level 2 could not query or change crafting preference");
+                        if (!order.change().isEmpty()) {
+                            var config = net.neoforged.fml.loading.FMLPaths.CONFIGDIR.get().resolve("create_cir_addition.toml");
+                            test.assertTrue(java.nio.file.Files.readAllLines(config).contains(
+                                    "stockBridgePreferCrafting =" + order.change()), "toggle not persisted");
+                        }
+                    } catch (java.io.IOException | com.mojang.brigadier.exceptions.CommandSyntaxException e) {
+                        throw new AssertionError(e);
+                    }
+                    if (next == orders.size() - 1) crafting.removeGlobalCraftingProvider(provider);
+                    var future = crafting.beginCraftingCalculation(level, requester, order.output(), order.count(),
+                            order.strategy());
+                    awaitPlan(future, order);
+                }
+                void awaitPlan(java.util.concurrent.Future<ICraftingPlan> future, Order order) {
+                    if (!future.isDone()) {
+                        test.runAfterDelay(1, () -> awaitPlan(future, order));
+                        return;
+                    }
+                    ICraftingPlan plan;
+                    try {
+                        plan = future.get();
+                    } catch (Exception e) {
+                        throw new AssertionError(e);
+                    }
+                    var crafted = plan.patternTimes().getOrDefault(recipe, 0L);
+                    var shipped = plan.patternTimes().getOrDefault(virtual, 0L);
+                    System.out.println("STOCK-BRIDGE craft-first " + order + " got " + crafted + "/" + shipped);
+                    long expected = order.output().equals(block) ? order.count() : order.crafted() + order.shipped();
+                    test.assertTrue(!plan.simulation() && plan.finalOutput().amount() == expected
+                            && plan.usedItems().get(iron) == (order.output().equals(block) ? 18 : 0)
+                            && crafted == order.crafted() && shipped == order.shipped()
+                            && plan.usedItems().get(raw) == crafted && plan.usedItems().get(remote) == shipped,
+                            "wrong plan for " + order + " got " + crafted + "/" + shipped);
+                    if (++next < orders.size()) {
+                        start();
+                    } else {
+                        test.assertTrue(rig.pending() == 0 && rig.barrel.getItem(0).getCount() == 23
+                                && storage.getCachedInventory().get(raw) == 64 && storage.getCachedInventory().get(iron) == 18,
+                                "planning modified real inventories");
+                        test.succeed();
+                    }
+                }
+            }
+            new Plans().start();
         });
     }
 

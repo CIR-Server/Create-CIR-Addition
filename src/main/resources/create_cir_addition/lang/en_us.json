@@ -1,4 +1,7 @@
 {
+  "stock_bridge.crafting": "Prefer ME crafting patterns when Create stock is insufficient (stockBridgePreferCrafting = %s)",
+  "stock_bridge.crafting_unavailable": "Crafting preference requires Create 6.0.10, Stock Bridge 0.2.0 and AE2 19.2.20.",
+  "stock_bridge.crafting_inactive": "Preference enabled. Turn on create and stockBridgeOptimization for it to take effect.",
   "stock_bridge.nearby": "Prefer nearby Create stock over distant ME bridges (stockBridgePreferNearby = %s)",
   "stock_bridge.unavailable": "Requires Create 6.0.10, Stock Bridge 0.2.0 and AE2.",
   "stock_bridge.save_failed": "Could not save create_cir_addition.toml. The previous setting is still active.",

@@ -26,7 +26,11 @@ public class CirMixinPlugin implements IMixinConfigPlugin {
 
     @Override
     public boolean shouldApplyMixin(String targetClassName, String mixinClassName) {
-        if (mixinClassName.contains(".mixin.sleep.") || mixinClassName.endsWith(".MixinIdleBrassTunnel")
+        if (mixinClassName.contains(".mixin.worldgen.")) {
+            // These mods replace vanilla chunk scheduling or player tracking.
+            return modVersion("c2me") == null && modVersion("moonrise") == null;
+        }
+        if (mixinClassName.contains(".mixin.rail.") || mixinClassName.contains(".mixin.sleep.") || mixinClassName.endsWith(".MixinIdleBrassTunnel")
                 || mixinClassName.endsWith(".MixinChainConveyorBlockEntity")
                 || mixinClassName.endsWith(".MixinBasinBlockEntity")
                 || mixinClassName.endsWith(".MixinArmFunnel")) {
@@ -54,6 +58,12 @@ public class CirMixinPlugin implements IMixinConfigPlugin {
         if (mixinClassName.startsWith("com.cirserver.createciraddition.mixin.profile.Sable")) {
             return modVersion("sable") != null;
         }
+        if (mixinClassName.endsWith(".MixinStockBridgeCrafting")
+                || mixinClassName.endsWith(".StockBridgeProcessAccess")) {
+            // CraftingTreeNode's multi-pattern loop and CraftingTreeProcess.details are AE2 internals.
+            return CompatibilityPatches.enableStockBridgeCrafting(modVersion("createstockbridge"),
+                    modVersion("create"), modVersion("ae2"));
+        }
         if (mixinClassName.endsWith(".MixinStockBridgePlan") || mixinClassName.endsWith(".MixinStockBridgeRequests")
                 || mixinClassName.endsWith(".MixinStockBridgeNative") || mixinClassName.endsWith(".MixinStockBridgePanel")
                 || mixinClassName.endsWith(".MixinStockBridgePull")
@@ -68,6 +78,9 @@ public class CirMixinPlugin implements IMixinConfigPlugin {
             LOGGER.info("Create CIR Addition: Stock Bridge version = {}, inventory snapshot optimization {}",
                 version, enabled ? "enabled (server worlds only)" : "skipped (requires Stock Bridge 0.2.0, Create and AE2)");
             return enabled;
+        }
+        if (mixinClassName.endsWith(".MixinRedstoneP2PPlacement") || mixinClassName.endsWith(".MixinRedstoneP2PAttunement")) {
+            return modVersion("ae2") != null;
         }
         if (mixinClassName.endsWith(".MixinSableSpatialAnchor")) {
             return modVersion("ae2") != null && modVersion("sable") != null;

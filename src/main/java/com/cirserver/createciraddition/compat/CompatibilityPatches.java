@@ -25,6 +25,10 @@ public final class CompatibilityPatches {
         return "0.2.0".equals(stockBridgeVersion) && createPresent && ae2Present;
     }
 
+    public static boolean enableStockBridgeCrafting(String bridgeVersion, String createVersion, String ae2Version) {
+        return enableStockBridge(bridgeVersion, "6.0.10".equals(createVersion), "19.2.20".equals(ae2Version));
+    }
+
     public static boolean enablePressingFix(String createVersion) {
         return "6.0.10".equals(createVersion);
     }

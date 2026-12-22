@@ -1,4 +1,7 @@
 {
+  "stock_bridge.crafting": "機械動力庫存不足時優先使用 ME 合成樣板 (stockBridgePreferCrafting = %s)",
+  "stock_bridge.crafting_unavailable": "合成優先需要 Create 6.0.10、Stock Bridge 0.2.0 和 AE2 19.2.20。",
+  "stock_bridge.crafting_inactive": "設定已開啟，啟用 create 和 stockBridgeOptimization 後生效。",
   "stock_bridge.nearby": "優先從附近的機械動力庫存補貨 (stockBridgePreferNearby = %s)",
   "stock_bridge.unavailable": "需要安裝 Create 6.0.10、Stock Bridge 0.2.0 和 AE2。",
   "stock_bridge.save_failed": "無法儲存 create_cir_addition.toml，已保留原設定。",

@@ -3,7 +3,12 @@ package com.cirserver.createciraddition.home;
 import com.mojang.brigadier.arguments.BoolArgumentType;
 import com.mojang.brigadier.arguments.IntegerArgumentType;
 import com.cirserver.createciraddition.CreateCIRAddition;
+import com.cirserver.createciraddition.compat.CompatibilityPatches;
 import com.cirserver.createciraddition.config.CirConfig;
+import com.cirserver.createciraddition.config.ModuleManager;
+import com.mojang.brigadier.builder.LiteralArgumentBuilder;
+import net.minecraft.commands.CommandSourceStack;
+import net.neoforged.neoforge.common.ModConfigSpec.BooleanValue;
 import net.minecraft.ChatFormatting;
 import net.minecraft.commands.Commands;
 import net.minecraft.core.BlockPos;
@@ -275,11 +280,8 @@ public class HomeEvents {
                         return 1;
                     })
                 )
-                .then(Commands.literal("stockBridgePreferNearby")
-                    .requires(source -> source.hasPermission(4))
-                    .executes(ctx -> stockBridgeNearby(ctx.getSource(), null))
-                    .then(Commands.argument("enabled", BoolArgumentType.bool())
-                        .executes(ctx -> stockBridgeNearby(ctx.getSource(), BoolArgumentType.getBool(ctx, "enabled")))))
+                .then(bridgeSwitch("stockBridgePreferNearby", 4, CirConfig.STOCK_BRIDGE_PREFER_NEARBY))
+                .then(bridgeSwitch("stockBridgePreferCrafting", 2, CirConfig.STOCK_BRIDGE_PREFER_CRAFTING))
                 // /cir redstonelinkoptimization <true|false> —— 红石终端优化开关（4 级，立即生效并写盘）
                 .then(Commands.literal("redstoneLinkOptimization")
                     .requires(source -> source.hasPermission(4))
@@ -347,17 +349,29 @@ public class HomeEvents {
         }
     }
 
-    private static int stockBridgeNearby(net.minecraft.commands.CommandSourceStack source, Boolean enabled) {
+    private static LiteralArgumentBuilder<CommandSourceStack> bridgeSwitch(String name, int permission, BooleanValue option) {
+        return Commands.literal(name)
+                .requires(source -> source.hasPermission(permission))
+                .executes(ctx -> stockBridgeOption(ctx.getSource(), option, null))
+                .then(Commands.argument("enabled", BoolArgumentType.bool())
+                        .executes(ctx -> stockBridgeOption(ctx.getSource(), option, BoolArgumentType.getBool(ctx, "enabled"))));
+    }
+
+    private static String version(String id) {
+        return net.neoforged.fml.ModList.get().getModContainerById(id)
+                .map(mod -> mod.getModInfo().getVersion().toString()).orElse(null);
+    }
+
+    private static int stockBridgeOption(CommandSourceStack source, BooleanValue option, Boolean enabled) {
         var language = com.cirserver.createciraddition.i18n.CirLanguage.forSource(source);
-        var mods = net.neoforged.fml.ModList.get();
-        if (!mods.isLoaded("ae2") || !mods.getModContainerById("createstockbridge")
-                .map(m -> "0.2.0".equals(m.getModInfo().getVersion().toString())).orElse(false)
-                || !mods.getModContainerById("create")
-                .map(m -> "6.0.10".equals(m.getModInfo().getVersion().toString())).orElse(false)) {
-            source.sendFailure(language.text("stock_bridge.unavailable"));
+        boolean crafting = option == CirConfig.STOCK_BRIDGE_PREFER_CRAFTING;
+        String bridge = version("createstockbridge"), create = version("create"), ae2 = version("ae2");
+        boolean supported = crafting ? CompatibilityPatches.enableStockBridgeCrafting(bridge, create, ae2)
+                : CompatibilityPatches.enableStockBridge(bridge, "6.0.10".equals(create), ae2 != null);
+        if (!supported) {
+            source.sendFailure(language.text(crafting ? "stock_bridge.crafting_unavailable" : "stock_bridge.unavailable"));
             return 0;
         }
-        var option = CirConfig.STOCK_BRIDGE_PREFER_NEARBY;
         boolean before = option.get();
         if (enabled != null && enabled != before) {
             try {
@@ -369,7 +383,11 @@ public class HomeEvents {
                 return 0;
             }
         }
-        source.sendSuccess(() -> language.text("stock_bridge.nearby", option.get().toString()), enabled != null);
+        String message = crafting ? "stock_bridge.crafting" : "stock_bridge.nearby";
+        source.sendSuccess(() -> language.text(message, option.get().toString()), enabled != null);
+        if (crafting && option.get() && (!ModuleManager.isEnabled("create") || !CirConfig.STOCK_BRIDGE_OPTIMIZATION.get())) {
+            source.sendSuccess(() -> language.text("stock_bridge.crafting_inactive"), false);
+        }
         return 1;
     }
 }

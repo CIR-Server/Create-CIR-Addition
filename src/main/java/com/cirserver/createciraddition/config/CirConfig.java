@@ -53,6 +53,11 @@ public class CirConfig {
       "Only the requester chunk and its four side neighbours qualify. No chunk loading.",
       "Change at runtime with /cir stockBridgePreferNearby true|false."
    ).define("stockBridgePreferNearby", false);
+   public static final BooleanValue STOCK_BRIDGE_PREFER_CRAFTING = BUILDER.comment(
+      "When Create stock cannot cover the outstanding ME demand, try non-bridge patterns first.",
+      "Keep Stock Bridge as a fallback. Applies to new plans only. Requires create and stockBridgeOptimization.",
+      "Change at runtime with /cir stockBridgePreferCrafting true|false (permission level 2)."
+   ).define("stockBridgePreferCrafting", true);
    public static final BooleanValue STOCK_BRIDGE_OPTIMIZATION = BUILDER.comment(
       "Optimize Create Stock Bridge 0.2.0 inventory snapshots and skip unchanged poll remounts.",
       "Fill a single Create parcel when a simulated bulk ME withdrawal commits only one stack per call.",
@@ -80,6 +85,27 @@ public class CirConfig {
       .defineInRange("entityThreshold", 100, 50, 500);
    public static final IntValue HOTSPOT_CHECK_RADIUS = BUILDER.comment("Radius (blocks) to check for entity hotspots")
       .defineInRange("checkRadius", 32, 16, 128);
+   public static final BooleanValue PREPARE_CHUNK_SECTIONS = BUILDER.comment(
+      "Prepare blank chunk sections on the existing storage worker after a confirmed miss.",
+      "Only new terrain. Never submits extra chunks or moves world access to worker threads."
+   ).define("prepareChunkSections", true);
+   public static final BooleanValue TERRAIN_BACKPRESSURE = BUILDER.comment(
+      "Opt in to slower player view expansion under sustained tick overload while generating terrain.",
+      "Per dimension, temporarily admit 3 instead of 4 player tickets (2 for fast flyers or severe overload).",
+      "Shared by all players in a dimension. Pregeneration can also trigger it. Forced tickets are unchanged."
+   ).define("terrainBackpressure", false);
+   public static final BooleanValue FAST_FLIGHT_TRACKING = BUILDER.comment(
+      "Compute only the changed view strips for players flying at 25 blocks per second or faster.",
+      "Keeps vanilla view distance, ticket handling and packet order."
+   ).define("fastFlightTracking", true);
+   public static final BooleanValue RAILWAY_OPTIMIZATIONS = BUILDER.comment(
+      "Reduce repeated station matching, unusable route searches and signal scout path shifts.",
+      "Requires Create 6.0.10. Does not cache routes, signal states or platform choices."
+   ).define("railwayOptimizations", true);
+   public static final BooleanValue REDSTONE_P2P_SAMPLE_ON_PLACEMENT = BUILDER.comment(
+      "Sample existing redstone power immediately after placing or attuning an AE2 redstone P2P input.",
+      "Server side. Uses AE2's own input logic, with no extra per-tick polling."
+   ).define("redstoneP2PSampleOnPlacement", true);
    public static final BooleanValue SABLE_ANCHOR_GUARD = BUILDER.comment(
       "Keep AE2 spatial anchors out of Sable reserved plot chunks. Requires AE2 and Sable.",
       "Also drops saved anchor ticking tickets in those plots during world startup.",

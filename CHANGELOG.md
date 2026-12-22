@@ -1,5 +1,43 @@
 # Changelog
 
+## 3.7.0-rc1 (2026-12-23)
+
+### 中文
+
+**Minecraft 1.21.1 · Create 6.0.x · 客户端需要 Sodium 0.8+ · 专用服务端需要 NeoForge Carpet 1.2.0 正式版或更新版本**
+
+#### AE2 与物流桥
+
+- 新增 `/cir stockBridgePreferCrafting`，默认开启。2 级及以上管理员可查询，追加 `true` 或 `false` 即可切换并保存。机械动力库存不足时，ME 优先尝试合成或处理样板，缺料时仍可从仓库补足。已提交的合成任务保持原计划。
+- 合成优先仅适用于 Create 6.0.10、Stock Bridge 0.2.0 和 AE2 19.2.20 的组合，需开启 `create` 和 `stockBridgeOptimization`。
+- 红石 P2P 输入端在放置或调谐后立即采样已有信号。`redstoneP2PSampleOnPlacement` 默认开启。
+
+#### 世界生成与铁路
+
+- 在后台预备新区块的空区段。飞行速度达到每秒 25 格时，只计算视距边界变化。安装 C2ME 或 Moonrise 时自动跳过这组优化。
+- `terrainBackpressure` 默认关闭。开启后，持续生成地形且服务器过载时，会暂时降低远处区块请求的并发数，远景可能稍晚加载。
+- Create 6.0.10 上的 `railwayOptimizations` 默认开启。减少重复的站名匹配、无效寻路和信号检查开销，保留实时选路和站台选择。
+
+网络协议保持 `3.7.0`。建议客户端和服务端同步更新。
+
+### English
+
+**Minecraft 1.21.1 · Create 6.0.x · Sodium 0.8+ on clients · NeoForge Carpet 1.2.0 stable or later on dedicated servers**
+
+#### AE2 and Stock Bridge
+
+- Added `/cir stockBridgePreferCrafting`, enabled by default. Operators with permission level 2 or higher can check the setting or append `true` or `false` to change and save it. When Create stock falls short, ME tries crafting or processing patterns first. The bridge can still supply a shortfall. Submitted jobs keep their plans.
+- Crafting preference requires Create 6.0.10, Stock Bridge 0.2.0 and AE2 19.2.20 with `create` and `stockBridgeOptimization` enabled.
+- Redstone P2P inputs sample existing signals on placement or attunement. `redstoneP2PSampleOnPlacement` defaults to on.
+
+#### World generation and railways
+
+- Prepare empty sections for new chunks in the background. At flight speeds of 25 blocks per second or more, update only the changed edges of the view. CIR skips these optimizations when C2ME or Moonrise is installed.
+- `terrainBackpressure` defaults to off. Under sustained generation load it can temporarily reduce concurrent requests for distant chunks, which may delay distant terrain.
+- On Create 6.0.10, `railwayOptimizations` defaults to on. It reduces repeated station matching, unnecessary route searches and signal checks while keeping route and platform selection live.
+
+Network protocol remains `3.7.0`. Update both sides together.
+
 ## 3.7.0beta (2026-12-21)
 
 ### 中文

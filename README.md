@@ -26,7 +26,7 @@ Boss Guard 由 NeoForge Carpet 的 `/carpet apotheosis bossGuard` 接管。旧 C
 
 Create CIR Addition 最初为 CIR 服务器开发，为机械动力整合包提供性能优化、兼容修复、管理工具和可选联动。
 
-> **3.7.0beta 测试版** · 升级前请备份存档，先在副本上测试。客户端和服务端需同步更新至 `3.7.0beta`，网络协议为 `3.7.0`。请先核对[前置与安装](#前置与安装)。
+> **3.7.0-rc1 候选版** · 升级前请备份存档，先在副本上测试。客户端和服务端需同步更新至 `3.7.0-rc1`，网络协议为 `3.7.0`。请先核对[前置与安装](#前置与安装)。
 
 [机械动力优化](#机械动力优化) · [机械动力修复](#机械动力修复) · [新增功能](#新增功能) · [模组联动](#模组联动) · [注册指令](#注册指令) · [配置文件](#配置文件) · [前置与安装](#前置与安装)
 
@@ -240,6 +240,10 @@ Create 6.0.10 下，空闲物流桥自动跳过空输入槽扫描。未挂单且
 
 `/cir stockBridgePreferNearby` 查询就近补货状态，追加 `true` 或 `false` 可立即修改并保存。默认关闭。开启后，优先使用请求器所在区块及东南西北四个邻区块内、红石优先级不低于远端 ME 桥的库存链接。斜角不算，不加载区块。保留库存去重、缺货回退、红石请求器的分次和一次发齐模式。
 
+`/cir stockBridgePreferCrafting` 查询合成优先设置。默认开启，查询和修改均需 2 级权限。追加 `true` 或 `false` 即可切换并保存。需要 Create 6.0.10、Stock Bridge 0.2.0、AE2 19.2.20，并开启 `create` 和 `stockBridgeOptimization`。
+
+ME 规划合成时，若机械动力库存不足以满足当前物品的剩余需求，AE2 会先尝试其他合成或处理样板。材料不够时，物流桥仍可补足差额。库存够用或只有物流桥样板时沿用原有顺序。此设置也适用于中间材料，已提交给合成 CPU 的任务保持原计划。
+
 - 使用 **Create 6.0.10** 时，AE2 连续从 Create 仓库请求的相同物品会合并发货。桥接器每 20 刻检查一次，装满一包、连续 8 刻没有新请求或达到等待上限即可发货。普通物品每包最多 9 组。
 - 缺货、打包机拥堵时保留未发数量。不同货源、物品组件或包裹容量限制仍可能导致拆包。
 - 保留 Create 红石请求器的“允许发送多次”和“必须一次发送全部”。一次发齐的订单可以包含多个包裹。
@@ -267,6 +271,7 @@ Create 6.0.10 下，空闲物流桥自动跳过空输入槽扫描。未挂单且
 | `/cir manageGiftCode` | 4 | 打开兑换码管理界面 |
 | `/cir redstoneLinkOptimization <true\|false>` | 4 | 热切换红石终端优化 |
 | `/cir stockBridgePreferNearby [true\|false]` | 4 | 查看或切换物流桥就近补货，默认关闭 |
+| `/cir stockBridgePreferCrafting [true\|false]` | 2 | 查看或切换机械动力库存不足时优先合成，默认开启 |
 | `/cir hideIdle <true\|false>` | 客户端 | 隐藏远处休眠机器的活动部件 |
 | `/cir liteCobble <true\|false>` | 客户端 | 简化大型刷石机的钻头动画和粒子 |
 | `/cir liteBoiler <true\|false>` | 客户端 | 简化锅炉引擎动画和粒子 |
@@ -352,6 +357,25 @@ perfectRainbowItems = []
 
 彩虹名称需要 Apotheosis 和 KubeJS。修改列表后重启游戏。
 
+### 世界生成与铁路调度
+
+在 `config/create_cir_addition.toml` 顶层配置。无需开启 Carpet 的高速移动刷怪规则。
+
+| 配置 | 默认值 | 作用 |
+|---|---|---|
+| `prepareChunkSections` | `true` | 确认没有存档数据后，在已有后台线程上准备空区块段。每个维度最多暂存 32 份，主线程拿不到时直接按原版创建。 |
+| `fastFlightTracking` | `true` | 对空中移动达到每秒 25 格的玩家，按视距边界变化计算需要增减的区块。保持原版视距、回调顺序和发包逻辑。 |
+| `terrainBackpressure` | `false` | 持续生成新区块且服务器超出每刻预算时，暂时减少该维度远处玩家区块请求的并发数。可能延迟远景加载。 |
+| `railwayOptimizations` | `true` | 在 Create 6.0.10 上复用站名和地址匹配器，跳过无目标和无法驾驶方向的寻路，减少信号探路时重复移动路径数据的开销。受 `create` 总开关控制。 |
+
+**限流边界**　每 10 刻取样。连续两次每次至少创建 8 个新区块，且平滑 MSPT 达到目标刻时，远处玩家加载队列的并发上限从 4 降为 3。所有玩家连续两次均在高速飞行，或单人所在维度的服务器刻时达到预算的 135% 时，可降至 2。距最近玩家 3 区块内保留原版上限。新区块数不足或负载连续两次低于预算的 85% 时，恢复原版上限。限流由同维度的玩家共享，预生成也会计入新区块数。强加载票据、其他队列和已有区块的模拟逻辑保持原样。检测到 C2ME 或 Moonrise 会跳过世界生成和视距补丁。
+
+**站台选择**　多个包裹指向同一个站台时只提交一次候选。同名的不同站台都保留，仍由 Create 依据当前轨道、占用和信号选路。列车运行与信号检测频率不变。
+
+### AE2 红石 P2P
+
+配置文件 `config/create_cir_addition.toml` 顶层的 `redstoneP2PSampleOnPlacement` 默认开启。放置或调谐出红石 P2P 输入端时，服务端立即采样正面的信号。即使 ME 网络尚未就绪，输入端也会缓存读数。后续更新仍由 AE2 处理。设置为 `false` 可恢复 AE2 默认行为。
+
 ### AE2 空间锚与 Sable
 
 ```toml
@@ -363,6 +387,7 @@ sableAnchorGuard = true
 ```toml
 stockBridgeOptimization = true
 stockBridgePreferNearby = false
+stockBridgePreferCrafting = true
 stockBridgeBatchMaxWaitTicks = 200
 ```
 
@@ -381,7 +406,7 @@ stockBridgeBatchMaxWaitTicks = 200
 | NeoForge | **必需** | 21.1+ |
 | Create | **必需** | 6.0.x，推荐 6.0.10 |
 | Sodium | **仅客户端必需** | ≥ 0.8，验证版本为 0.8.13 |
-| [NeoForge Carpet](https://github.com/CIR-Server/NeoForge-Carpet) | **专用服务端必需**，客户端可选 | 最低 1.2.0 正式版，推荐 1.3.0beta |
+| [NeoForge Carpet](https://github.com/CIR-Server/NeoForge-Carpet) | **专用服务端必需**，客户端可选 | 最低 1.2.0 正式版，推荐 1.3.0-rc1 |
 | AE2 | 可选 | 19+（用于量子环限制等联动） |
 | Apotheosis | 可选 | 彩虹名称联动所需 |
 | KubeJS | 可选 | 彩虹名称联动所需 |
@@ -389,7 +414,7 @@ stockBridgeBatchMaxWaitTicks = 200
 
 ### 安装步骤
 
-1. 从[发行页面](https://github.com/CIR-Server/Create-CIR-Addition/releases)下载 `3.7.0beta`，放入客户端和服务端的 `mods/` 目录。客户端需安装 Sodium，专用服务端需安装 NeoForge Carpet。
+1. 将同一版本的 CIR JAR 放入客户端和服务端的 `mods/` 目录。[发行页面](https://github.com/CIR-Server/Create-CIR-Addition/releases)提供已发布的版本。客户端需安装 Sodium，专用服务端需安装 NeoForge Carpet。
 2. 启动一次，生成主配置。
 3. 按需调整配置。启动时读取的设置会在下次启动时生效。
 
@@ -397,7 +422,7 @@ AE2、Apotheosis 等均为可选联动。客户端未安装 NeoForge Carpet 也�
 
 ## 升级与版本兼容
 
-**3.7.0beta 仅接受 `3.7.0` 网络协议。** 即使关闭网络优化也会检查版本。请同步更新客户端和服务端并重启，3.6.1 及更早版本无法连接。
+**3.7.0-rc1 仅接受 `3.7.0` 网络协议。** 即使关闭网络优化也会检查版本。请同步更新客户端和服务端并重启，3.6.1 及更早版本无法连接。
 
 升级前请备份世界，移除旧版 CIR Addition JAR。首次加载世界时，若同时安装了 AE2 和 Sable，默认会清理指向 Sable 预留区块的空间锚运算票。若需保留这些票，请在首次启动前关闭 `sableAnchorGuard`。
 
@@ -438,7 +463,7 @@ README 按功能组织，逐版本的改动集中在 [CHANGELOG.md](CHANGELOG.md
 
 Originally built for the CIR server, Create CIR Addition provides performance improvements, compatibility fixes, administration tools and optional integrations for Create modpacks.
 
-> **3.7.0beta** · Back up your world and test on a copy before upgrading. Update both clients and servers to `3.7.0beta` for protocol `3.7.0`. Check the [installation requirements](#requirements-and-installation) first.
+> **3.7.0-rc1** · Back up your world and test on a copy before upgrading. Update both clients and servers to `3.7.0-rc1` for protocol `3.7.0`. Check the [installation requirements](#requirements-and-installation) first.
 
 [Create optimization](#create-optimization) · [Create fixes](#create-fixes) · [New features](#new-features) · [Mod integrations](#mod-integrations) · [Commands](#commands) · [Configuration](#configuration) · [Requirements and installation](#requirements-and-installation)
 
@@ -652,6 +677,10 @@ On Create 6.0.10, idle bridges skip empty input scans and reuse stock summaries 
 
 Use `/cir stockBridgePreferNearby` to check the setting. Append `true` or `false` to change and save it. The default is off. When enabled, Create stock links in the requester’s chunk or its four side neighbours take precedence over a distant ME bridge of equal or lower redstone priority. Diagonal chunks do not qualify. This never loads chunks and retains deduplication, fallback and both redstone request modes.
 
+Use `/cir stockBridgePreferCrafting` to check crafting preference. It defaults to on. Append `true` or `false` to change and save it. Both operations require permission level 2. This feature requires Create 6.0.10, Stock Bridge 0.2.0 and AE2 19.2.20 with `create` and `stockBridgeOptimization` enabled.
+
+When Create stock falls short of the remaining demand for an item, AE2 tries other crafting or processing patterns first. The bridge can still supply a shortfall if ingredients run out. Existing priorities apply when Create has enough stock or the bridge is the only option. This also covers intermediate ingredients. Jobs already submitted to a crafting CPU keep their original plans.
+
 - On **Create 6.0.10**, CIR groups consecutive AE2 requests for identical items from Create storage. Each bridge checks its queue every 20 ticks. A full package, eight quiet ticks or the configured timeout makes the batch eligible. A single package can carry up to nine ordinary stacks.
 - Shortages and congestion leave unsent quantities in the bridge queue. Separate sources, item components and package limits can still split a shipment.
 - Create redstone requesters keep both native modes. An order that requires all items can still span multiple packages in one pulse.
@@ -679,6 +708,7 @@ Use `/cir` for administration and `/profile create` for Create diagnostics.
 | `/cir manageGiftCode` | 4 | Open the gift code management screen |
 | `/cir redstoneLinkOptimization <true\|false>` | 4 | Toggle the redstone link cache at runtime |
 | `/cir stockBridgePreferNearby [true\|false]` | 4 | Query or change local stock preference for Stock Bridge. Off by default |
+| `/cir stockBridgePreferCrafting [true\|false]` | 2 | Prefer crafting when Create stock is insufficient. On by default |
 | `/cir hideIdle <true\|false>` | Client | Hide the moving parts of distant sleeping machines |
 | `/cir liteCobble <true\|false>` | Client | Reduce animation and particles for large drill arrays |
 | `/cir liteBoiler <true\|false>` | Client | Reduce boiler engine animation and particles |
@@ -764,6 +794,25 @@ perfectRainbowItems = []
 
 Rainbow names require Apotheosis and KubeJS. Restart after changing the item list.
 
+### Terrain generation and train routing
+
+Set these top-level options in `config/create_cir_addition.toml`. Carpet's high-speed spawning rule is independent.
+
+| Setting | Default | Effect |
+|---|---|---|
+| `prepareChunkSections` | `true` | On a storage miss, prepare blank sections on the existing worker. Each dimension holds at most 32 sets. The server thread falls back to vanilla immediately if none are ready. |
+| `fastFlightTracking` | `true` | For airborne movement at 25 blocks per second or faster, process the changed edges of the tracking view. Preserves distance, callback order and packet handling. |
+| `terrainBackpressure` | `false` | Under sustained tick overload during terrain generation, temporarily reduce concurrent distant player tickets in that dimension. Distant terrain may load later. |
+| `railwayOptimizations` | `true` | Reuse schedule and departure matchers, skip empty or undrivable searches, and avoid shifting the route at every signal scout junction. Requires Create 6.0.10 and the `create` module. |
+
+The optional limit drops from four to three after two consecutive 10-tick windows with at least eight new chunks each and smoothed tick time at or above the target budget. It can drop to two when everyone in the dimension is flying fast for both samples or a lone player's server reaches 135% of budget. The nearest three chunks retain the normal limit. Fewer than eight new chunks or two samples below 85% restore normal admission. Players share the limit per dimension. Pregeneration can contribute to the count. Forced tickets and other queues are unaffected. CIR skips these terrain and tracking patches with C2ME or Moonrise.
+
+Several parcels for one platform produce one candidate. Distinct platforms with identical names remain eligible. Create still evaluates current occupancy and signals for each route. Train and signal tick rates stay unchanged.
+
+### AE2 redstone P2P
+
+`redstoneP2PSampleOnPlacement` defaults to `true` at the top level of `config/create_cir_addition.toml`. The server samples existing power on the input face immediately after placement or attunement, even before the ME network is ready. AE2 handles subsequent updates. Set it to `false` to restore AE2's default behavior.
+
 ### AE2 spatial anchors and Sable
 
 ```toml
@@ -775,6 +824,7 @@ sableAnchorGuard = true
 ```toml
 stockBridgeOptimization = true
 stockBridgePreferNearby = false
+stockBridgePreferCrafting = true
 stockBridgeBatchMaxWaitTicks = 200
 ```
 
@@ -793,7 +843,7 @@ File: `config/create_cir_addition/gift_codes.json`. Generated on first use; rede
 | NeoForge | **Yes** | 21.1+ |
 | Create | **Yes** | 6.0.x, recommended 6.0.10 |
 | Sodium | **Required on clients only** | ≥ 0.8, tested with 0.8.13 |
-| [NeoForge Carpet](https://github.com/CIR-Server/NeoForge-Carpet) | **Required on dedicated servers**, optional on clients | Minimum 1.2.0 stable, recommended 1.3.0beta |
+| [NeoForge Carpet](https://github.com/CIR-Server/NeoForge-Carpet) | **Required on dedicated servers**, optional on clients | Minimum 1.2.0 stable, recommended 1.3.0-rc1 |
 | AE2 | Optional | 19+ (for quantum ring limits and other integrations) |
 | Apotheosis | Optional | Required for rainbow item names |
 | KubeJS | Optional | Required for rainbow item names |
@@ -801,7 +851,7 @@ File: `config/create_cir_addition/gift_codes.json`. Generated on first use; rede
 
 ### Installation steps
 
-1. Download `3.7.0beta` from [Releases](https://github.com/CIR-Server/Create-CIR-Addition/releases) and place it in `mods/` on both sides. Install Sodium on clients and NeoForge Carpet on dedicated servers.
+1. Place the same CIR JAR in `mods/` on both sides. Published builds are available on [Releases](https://github.com/CIR-Server/Create-CIR-Addition/releases). Install Sodium on clients and NeoForge Carpet on dedicated servers.
 2. Launch once to generate the main config.
 3. Adjust the settings. Startup settings take effect on the next restart.
 
@@ -809,7 +859,7 @@ AE2, Apotheosis and other integrations are optional. Clients can connect without
 
 ## Upgrading and version compatibility
 
-**3.7.0beta accepts only protocol `3.7.0`.** CIR checks the protocol even with network optimization disabled. Update both clients and servers and restart them together. Versions 3.6.1 and earlier cannot connect.
+**3.7.0-rc1 accepts only protocol `3.7.0`.** CIR checks the protocol even with network optimization disabled. Update both clients and servers and restart them together. Versions 3.6.1 and earlier cannot connect.
 
 Back up the world and remove the previous CIR Addition JAR before upgrading. With AE2 and Sable installed, the first world load removes spatial anchor ticking tickets targeting Sable's reserved plots by default. To keep those tickets, set `sableAnchorGuard = false` before starting the world.
 
