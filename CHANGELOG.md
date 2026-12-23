@@ -1,5 +1,53 @@
 # Changelog
 
+## 3.7.0-rc2 (2026-12-23)
+
+### 中文
+
+**Minecraft 1.21.1 · Create 6.0.x · 客户端需要 Sodium 0.8+ · 专用服务端需要 NeoForge Carpet 1.2.0 正式版或更新版本**
+
+#### AE2 量子环
+
+**升级后限制默认关闭，旧存档也需重新登记。** 旧版已启用限制的存档会在管理员登录时提示迁移。请在预警结束前加载旧环，避免被误判为新环。
+
+1. 4 级管理员执行 `/cir quantumRing enable`，开始登记各维度已加载、已成型的量子环。
+2. 执行 `/cir setHome <x> <y> <z>`，并在 `config/create_cir_addition.toml` 核对限制和基地豁免半径，默认 256 格。
+3. 执行 `/cir quantumRing initialized`。服务器立即广播预警，之后每 12,000 游戏刻提醒一次。满 144,000 游戏刻且扫描完成后生效。按 20 TPS 计算为两小时，变速会影响实际时长。
+
+- `/cir quantumRing status` 查看进度。`cancel` 取消倒计时并继续登记，`disable` 停用限制和自动登记，两者都保留已登记坐标。
+- 倒计时随存档保存。登记表缺失或与存档标识不符时，系统会重置登记并暂停限制。
+
+#### 兼容与修复
+
+- `/cir stockBridgePreferCrafting` 改为检查合成与物流桥接口，解除固定版本组合限制。仍需启用 `create` 和 `stockBridgeOptimization`。
+- 修复回收箱打开时发送全部物品的问题。首包只同步第一页，翻页后再同步后续物品。
+- 专用服务端在游戏日志中逐行输出 CIR ADDITION 横幅、版本和加载状态，摘要仅列出已启用的配置。
+
+网络协议保持 `3.7.0`。建议客户端和服务端同步更新。
+
+### English
+
+**Minecraft 1.21.1 · Create 6.0.x · Sodium 0.8+ on clients · NeoForge Carpet 1.2.0 stable or later on dedicated servers**
+
+#### AE2 quantum rings
+
+**Limits default to off after upgrading. Existing worlds must register their rings again.** Administrators receive a migration notice on login if the world previously used limits. Load existing rings before the warning period ends so CIR can distinguish them from new builds.
+
+1. With permission level 4, run `/cir quantumRing enable` to register loaded, fully formed rings across dimensions.
+2. Run `/cir setHome <x> <y> <z>` and check the limits in `config/create_cir_addition.toml`. The base exemption radius defaults to 256 blocks.
+3. Run `/cir quantumRing initialized`. Players receive an immediate warning and reminders every 12,000 game ticks. Limits take effect after 144,000 ticks and a completed scan. This takes two hours at 20 TPS and scales with tick speed.
+
+- Use `/cir quantumRing status` to check progress. `cancel` returns to registration, while `disable` stops automatic registration and enforcement. Both preserve registered positions.
+- The countdown persists across restarts. A missing registry or mismatched world ID resets registration and suspends limits.
+
+#### Compatibility and fixes
+
+- `/cir stockBridgePreferCrafting` now checks the crafting and bridge interfaces directly, lifting the exact version restrictions. Keep `create` and `stockBridgeOptimization` enabled.
+- Opening the trash bin now sends only the first page. The menu synchronizes subsequent pages as you browse.
+- Dedicated servers write the CIR ADDITION banner, version and startup status to the game log. The summary lists only enabled settings.
+
+Network protocol remains `3.7.0`. Update both sides together.
+
 ## 3.7.0-rc1 (2026-12-23)
 
 ### 中文

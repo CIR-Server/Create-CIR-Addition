@@ -1,6 +1,6 @@
 {
   "stock_bridge.crafting": "机械动力库存不足时优先使用 ME 合成样板 (stockBridgePreferCrafting = %s)",
-  "stock_bridge.crafting_unavailable": "合成优先需要 Create 6.0.10、Stock Bridge 0.2.0 和 AE2 19.2.20。",
+  "stock_bridge.crafting_unavailable": "合成优先不可用。请确认已安装 Create、Stock Bridge 和 AE2，且合成接口兼容。",
   "stock_bridge.crafting_inactive": "设置已开启，启用 create 和 stockBridgeOptimization 后生效。",
   "stock_bridge.nearby": "优先从附近的机械动力库存补货 (stockBridgePreferNearby = %s)",
   "stock_bridge.unavailable": "需要安装 Create 6.0.10、Stock Bridge 0.2.0 和 AE2。",

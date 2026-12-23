@@ -166,16 +166,12 @@ public class CirConfig {
          "does for every node on every scan. Toggle at runtime with /cir redstonelinkoptimization true|false."
       )
       .define("redstoneLinkOptimization", true);
-   // ---- 量子环限制总开关 ----
-   // 注意：这个值只在服务器启动时读取一次，/reload 和配置热重载都不会改变运行中的状态。
-   // 想开关必须重启，这样避免运行中途切换导致集群状态和登记表不一致。
+   // Only used to identify worlds upgraded from the pre-registration limiter.
    public static final BooleanValue QUANTUM_LIMITER_ENABLED = BUILDER.comment(
-         "Master switch for ME quantum ring limiting.",
-         "READ ONCE AT STARTUP. Changing this requires a full game/server restart;",
-         "/reload and config hot-reload deliberately ignored so a running world cannot be left",
-         "with a half-registered ring table."
+         "Legacy migration flag only. This no longer enables or disables restrictions.",
+         "Use /cir quantumRing enable, /cir setHome and /cir quantumRing initialized in each save."
       )
-      .define("quantumLimiterEnabled", true);
+      .define("quantumLimiterEnabled", false);
    // ---- PERFECT 彩虹名字的物品列表 ----
    // 默认留空：物品 ID 不写死在代码里，由服主/玩家自己填（形如 "namespace:path"）。
    // 列表为空时，玩家登录会在聊天栏收到一条提示，提醒去配置文件编辑。
@@ -209,13 +205,13 @@ public class CirConfig {
       if (!extremeLatched && event instanceof ModConfigEvent.Loading) {
          extremeEnabled = EXTREME_OPTIMIZER.get();
          extremeLatched = true;
-         CreateCIRAddition.LOGGER.info("Create CIR Addition: extremeOptimizer={} (restart only)", extremeEnabled);
+         CreateCIRAddition.LOGGER.debug("Create CIR Addition: extremeOptimizer={} (restart only)", extremeEnabled);
       }
       ModuleManager.setEnabled("network", (Boolean)NETWORK_ENABLED.get());
       ModuleManager.setEnabled("create", (Boolean)CREATE_ENABLED.get());
       // 配置（重新）加载后丢掉彩虹名字的目标缓存，让下次访问重读列表
       com.cirserver.createciraddition.compat.PerfectItemNames.invalidate();
-      CreateCIRAddition.LOGGER.info("Create CIR Addition: Config loaded");
+      CreateCIRAddition.LOGGER.debug("Create CIR Addition: Config loaded");
    }
 
    /**

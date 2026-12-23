@@ -31,6 +31,27 @@ public class HomeData extends SavedData {
 
     /** 是否已经做过首次初始化（防止每次启动都覆盖玩家手动设置的位置） */
     private boolean initialized;
+    private boolean manuallySet;
+    private boolean legacyHome;
+    private java.util.UUID quantumWorld;
+
+    @Nullable
+    public java.util.UUID quantumWorldId() { return quantumWorld; }
+
+    public void bindQuantumWorld(java.util.UUID id) {
+        if (!id.equals(quantumWorld)) {
+            quantumWorld = id;
+            setDirty();
+        }
+    }
+
+    public boolean isManuallySet() {
+        return manuallySet && isInitialized();
+    }
+
+    public boolean hasLegacyHome() {
+        return legacyHome;
+    }
 
     public static HomeData get(MinecraftServer server) {
         return server.overworld().getDataStorage().computeIfAbsent(
@@ -71,6 +92,7 @@ public class HomeData extends SavedData {
 
     /** 手动设置基地 */
     public void setHome(BlockPos pos, ResourceKey<Level> dim) {
+        this.manuallySet = true;
         this.home = pos.immutable();
         this.dimension = dim.location();
         this.initialized = true;
@@ -93,6 +115,8 @@ public class HomeData extends SavedData {
     @Override
     public CompoundTag save(CompoundTag tag, HolderLookup.Provider registries) {
         tag.putBoolean("Initialized", initialized);
+        tag.putBoolean("ManuallySet", manuallySet);
+        if (quantumWorld != null) tag.putUUID("QuantumWorld", quantumWorld);
         if (home != null) {
             CompoundTag pos = new CompoundTag();
             pos.putInt("x", home.getX());
@@ -110,6 +134,9 @@ public class HomeData extends SavedData {
         HomeData data = new HomeData();
         try {
             data.initialized = tag.getBoolean("Initialized");
+            data.manuallySet = tag.getBoolean("ManuallySet");
+            if (tag.hasUUID("QuantumWorld")) data.quantumWorld = tag.getUUID("QuantumWorld");
+            data.legacyHome = data.initialized && !tag.contains("ManuallySet");
             if (tag.contains("Home")) {
                 CompoundTag pos = tag.getCompound("Home");
                 data.home = new BlockPos(pos.getInt("x"), pos.getInt("y"), pos.getInt("z"));

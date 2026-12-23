@@ -4,6 +4,7 @@ import appeng.api.config.Actionable;
 import appeng.crafting.CraftingTreeNode;
 import appeng.crafting.CraftingTreeProcess;
 import appeng.crafting.inv.CraftingSimulationState;
+import com.cirserver.createciraddition.compat.StockBridgeCraftingSupport;
 import com.cirserver.createciraddition.config.CirConfig;
 import com.cirserver.createciraddition.config.ModuleManager;
 import com.llamalad7.mixinextras.injector.ModifyReceiver;
@@ -11,17 +12,23 @@ import com.llamalad7.mixinextras.sugar.Local;
 import com.tom.stockbridge.ae.AERemoteItemKey;
 import com.tom.stockbridge.ae.VirtualPattern;
 import java.util.ArrayList;
+import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.injection.At;
 
-/** AE2 19.2.20. Only its alternative-pattern loop runs here, after available ME inputs are deducted. */
+/** Only AE2's alternative-pattern loop runs here, after available ME inputs are deducted. */
 @Mixin(value = CraftingTreeNode.class, remap = false)
 abstract class MixinStockBridgeCrafting {
-    @ModifyReceiver(method = "request", require = 1, allow = 1,
+    @Shadow @Final private long amount;
+
+    @ModifyReceiver(method = StockBridgeCraftingSupport.REQUEST, require = 1, allow = 1,
             at = @At(value = "INVOKE", target = "Ljava/util/ArrayList;iterator()Ljava/util/Iterator;"))
     private ArrayList<CraftingTreeProcess> cir$preferCrafting(ArrayList<CraftingTreeProcess> candidates,
             @Local(argsOnly = true) CraftingSimulationState inventory,
-            @Local(ordinal = 1) long totalRequestedItems) {
+            @Local(argsOnly = true) long requestedAmount) {
+        // Use AE2's remaining request argument and per-craft amount instead of a compiler-specific local.
+        long totalRequestedItems = requestedAmount * amount;
         // Do not touch a single-pattern plan, non-bridge priorities, or a bridge already ranked last.
         if (totalRequestedItems <= 0) return candidates;
         VirtualPattern bridge = null;
@@ -35,7 +42,13 @@ abstract class MixinStockBridgeCrafting {
                 if (!ModuleManager.isEnabled("create") || !CirConfig.SPEC.isLoaded()
                         || !CirConfig.STOCK_BRIDGE_OPTIMIZATION.get()
                         || !CirConfig.STOCK_BRIDGE_PREFER_CRAFTING.get()) return candidates;
-                var key = bridge.getInputs()[0].getPossibleInputs()[0].what();
+                var inputs = bridge.getInputs();
+                var outputs = bridge.getOutputs();
+                if (inputs.length != 1 || inputs[0].getMultiplier() != 1
+                        || outputs.size() != 1 || outputs.get(0).amount() != 1) return candidates;
+                var options = inputs[0].getPossibleInputs();
+                if (options.length != 1 || options[0].amount() != 1) return candidates;
+                var key = options[0].what();
                 if (!(key instanceof AERemoteItemKey)
                         || inventory.extract(key, totalRequestedItems, Actionable.SIMULATE) >= totalRequestedItems) {
                     return candidates;

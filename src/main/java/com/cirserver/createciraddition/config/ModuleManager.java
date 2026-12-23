@@ -16,7 +16,7 @@ public class ModuleManager {
 
    public static void setEnabled(String module, boolean enabled) {
       modules.put(module, enabled);
-      CreateCIRAddition.LOGGER.info("Create CIR Addition: Module '{}' is now {}", module, enabled ? "ENABLED" : "DISABLED");
+      CreateCIRAddition.LOGGER.debug("Create CIR Addition: Module '{}' is now {}", module, enabled ? "ENABLED" : "DISABLED");
    }
 
    public static boolean toggle(String module) {

@@ -1,17 +1,18 @@
 package com.cirserver.createciraddition;
 
-import net.neoforged.api.distmarker.Dist;
-import net.neoforged.fml.event.lifecycle.FMLLoadCompleteEvent;
-import net.neoforged.fml.loading.FMLEnvironment;
 import com.cirserver.createciraddition.config.CirConfig;
 import com.cirserver.createciraddition.config.ModuleManager;
 import com.cirserver.createciraddition.network.ClientNetworkHandler;
 import com.cirserver.createciraddition.network.CompressedPayload;
+import net.neoforged.api.distmarker.Dist;
+import net.neoforged.bus.api.EventPriority;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.fml.ModContainer;
 import net.neoforged.fml.common.Mod;
 import net.neoforged.fml.config.ModConfig.Type;
 import net.neoforged.fml.event.lifecycle.FMLCommonSetupEvent;
+import net.neoforged.fml.loading.FMLEnvironment;
+import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent;
 import net.neoforged.neoforge.network.registration.PayloadRegistrar;
 import org.apache.logging.log4j.LogManager;
@@ -52,25 +53,13 @@ public class CreateCIRAddition {
       //Menutype
       com.cirserver.createciraddition.cleanup.ModMenuTypes.REGISTER.register(modEventBus);
       if (FMLEnvironment.dist == Dist.DEDICATED_SERVER) {
-         modEventBus.addListener((FMLLoadCompleteEvent event) ->
-            LOGGER.info("""
-
-               ╔════ ═╦═ ╔═══╗    ╔═══╗ ╔══╕  ╔══╕  ═╦═ ══╦══ ═╦═ ╔═══╗ ║   ║
-               ║      ║  ║   ║    ║   ║ ║   ╲ ║   ╲  ║    ║    ║  ║   ║ ║╲  ║
-               ║      ║  ╠═╦═╝    ╠═══╣ ║   ║ ║   ║  ║    ║    ║  ║   ║ ║ ╲ ║
-               ║      ║  ║  ╲     ║   ║ ║   ╱ ║   ╱  ║    ║    ║  ║   ║ ║  ╲║
-               ╚════ ═╩═ ║   ╲    ║   ║ ╚══╛  ╚══╛  ═╩═   ║   ═╩═ ╚═══╝ ║   ║
-               Create CIR Addition v{} | Dedicated server | Initialization complete""", VERSION));
+         // Let HomeEvents latch the quantum limiter before reporting the effective startup settings.
+         NeoForge.EVENT_BUS.addListener(EventPriority.LOWEST, StartupLog::onServerStarted);
       }
-      LOGGER.info(
-         "Create CIR Addition: Modules - Network: {}, Create: {}",
-         ModuleManager.isEnabled("network"),
-         ModuleManager.isEnabled("create")
-      );
    }
 
    private void setup(FMLCommonSetupEvent event) {
-      LOGGER.info("Create CIR Addition: Core Logic Ready. Targeting NeoForge 1.21.1 + Create 6.x");
+      LOGGER.debug("Create CIR Addition: Core Logic Ready. Targeting NeoForge 1.21.1 + Create 6.x");
    }
 
    private void registerPayloads(RegisterPayloadHandlersEvent event) {
@@ -84,7 +73,7 @@ public class CreateCIRAddition {
       registrar.playBidirectional(CompressedPayload.TYPE, CompressedPayload.STREAM_CODEC, ClientNetworkHandler::handle);
 
       if (!ModuleManager.isEnabled("network")) {
-         LOGGER.info("Create CIR Addition: Network module disabled. Protocol negotiation remains required.");
+         LOGGER.debug("Create CIR Addition: Network module disabled. Protocol negotiation remains required.");
       } else {
          // 兑换码：客户端提交、服务端回执。回执的处理器放在 lambda 里，
          // 服务端加载这个类时不会去解析 Minecraft，只有真正收到包才会走进来。
@@ -141,7 +130,7 @@ public class CreateCIRAddition {
             )
          );
 
-         LOGGER.info("Create CIR Addition: Network handlers registered.");
+         LOGGER.debug("Create CIR Addition: Network handlers registered.");
       }
    }
 }

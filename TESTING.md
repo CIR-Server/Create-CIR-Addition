@@ -1,5 +1,13 @@
 # Compatibility regression checks
 
+## 量子环登记与升级
+
+在隔离存档中运行 `QuantumStructureGameTests` 和 `QuantumProtocolGameTests`。后者会重设基地并模拟跨存档登记表，不能在正式服执行。
+
+- 使用实际 AE2 量子环验证完整结构登记、断环、重新组装及卸载保护。独立中心和带物品 ID 的告示牌不应登记。
+- 用管理员和低权限来源检查两个命令别名，核对三语预警、设置基地、取消、停用及登记表标识。逐次调用游戏刻处理器，验证 12,000 刻间隔和第 144,000 刻才启用。测试没有等待现实两小时。
+- 旧版升级测试使用启用了 `quantumLimiterEnabled` 的旧配置和旧版 `create_cir_addition_home.dat`，启动参数加 `-Dcir.verifyLegacyRing=true`。确认旧版不自动执行限制，管理员可用 `disable` 关闭迁移提醒。
+
 ## 世界生成与铁路调度回归
 
 仅在隔离的全新测试存档中运行。Java 21、Minecraft 1.21.1、NeoForge 21.1.267、Create 6.0.10 和 NeoForge Carpet。使用 `tools/stockbridge-regression/gameTest` 下的 `RailRoutingGameTests`、`TrackingViewGameTests` 和 `ChunkPreparationGameTests`，测试模组沿用 `stockbridge_test` 命名空间和 `hopper_counter` 模板。可同时加入 `RedstoneP2PGameTests`、AE2 19.2.20 与 GuideME。测试类不会随模组加载。
@@ -55,6 +63,7 @@ Sable 2.0.6 可能在删除 Flywheel 实例后保留按位置查询的旧引用�
 ### 物流桥、传动轮和存储回归
 
 - 使用 Create 6.0.10、Stock Bridge 0.2.0、AE2 19.2.20 和 `tools/stockbridge-regression/gameTest`。编译可选存储测试时加入 NeoEcoAE 21.3.1。用 `-Dstockbridge.beforePullFix=true` 对照 3.6.1，或禁用 `stockBridgeOptimization` 并加 `-Dstockbridge.baseline=true` 检验关闭路径。
+- `tools/stockbridge-regression/src/StockBridgeCraftingCompatibility.java` 可在 Java 21 下单独运行。将 CIR、NeoForge 加载器、Log4j、ASM、AE2 和 Stock Bridge 放入类路径，运行 `com.cirserver.createciraddition.compat.StockBridgeCraftingCompatibility`。它读取真实类文件，在内存中逐项模拟接口变化，验证合成优先补丁会跳过不兼容的接口，不改动 JAR。
 - `craftBeforePartialRemoteStock` 将 23 个铁锭放入机械动力仓库，在 ME 盘中放 64 个粗铁和 18 个铁锭，给物流桥高于处理样板的优先级。使用 AE2 的异步合成规划，核对样板次数和占用的材料，并确认未发生实际发货或扣料。
   - 请求合成 64 个铁锭时，默认合成 64 个。关闭 `stockBridgePreferCrafting` 或 `stockBridgeOptimization` 后，恢复为调取 23 个、合成 41 个。仅 2 级及以上能查询和切换，切换结果写入配置文件。
   - 请求 16 或 23 个时全部调货。请求 80 个时合成 64 个、调货 16 个。请求 100 个并允许少做时，总数为 87 个。移除处理样板后仍可单独调货。

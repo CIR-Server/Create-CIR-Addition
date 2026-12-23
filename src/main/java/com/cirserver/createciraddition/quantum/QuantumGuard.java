@@ -1,134 +1,137 @@
 package com.cirserver.createciraddition.quantum;
 
+import appeng.blockentity.qnb.QuantumBridgeBlockEntity;
 import com.cirserver.createciraddition.CreateCIRAddition;
 import com.cirserver.createciraddition.config.CirConfig;
-import java.lang.reflect.Method;
 import java.util.ArrayList;
-import java.util.Iterator;
 import java.util.List;
-import java.util.Map;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LightningBolt;
 import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.chunk.LevelChunk;
 import net.neoforged.fml.ModList;
 
-/**
- * ME 量子桥数量限制（按已加载区块扫描）。
- *
- * <b>行为：</b>量子网络桥刚成型时，扫描半径内已加载区块里其他已存在的量子环。
- */
+/** AE2 bridge quotas. Only a live, complete nine-part bridge can be registered or rejected. */
 public final class QuantumGuard {
+    private static final ResourceLocation LINK = ResourceLocation.fromNamespaceAndPath("ae2", "quantum_link");
+    private static final ResourceLocation RING = ResourceLocation.fromNamespaceAndPath("ae2", "quantum_ring");
 
-    /** AE2 的量子桥方块实体类名，用来识别"这是不是一座桥" */
-    private static final String QNB_BE_CLASS = "appeng.blockentity.qnb.QuantumBridgeBlockEntity";
+    private QuantumGuard() {}
 
-    /** AE2 是否加载，只查一次 */
-    private static Boolean ae2Present = null;
-
-    private QuantumGuard() {
+    public static boolean isAe2Present() {
+        return ModList.get().isLoaded("ae2");
     }
 
-    /** AE2 装了没有。没有的话整个功能静默跳过。 */
-    public static boolean isAe2Present() {
-        if (ae2Present == null) {
-            try {
-                ae2Present = ModList.get().isLoaded("ae2");
-            } catch (Throwable t) {
-                ae2Present = Boolean.FALSE;
+    static boolean isCenter(BlockState state) {
+        return LINK.equals(BuiltInRegistries.BLOCK.getKey(state.getBlock()));
+    }
+
+    private static boolean isRing(BlockState state) {
+        return RING.equals(BuiltInRegistries.BLOCK.getKey(state.getBlock()));
+    }
+
+    private static LevelChunk loaded(ServerLevel level, BlockPos pos) {
+        return level.getChunkSource().getChunkNow(pos.getX() >> 4, pos.getZ() >> 4);
+    }
+
+    /** A disconnected cluster may just be unloading. Remove a record only on positive
+     * evidence: missing center, or a missing ring block in every possible plane. */
+    static boolean confirmedGone(ServerLevel level, BlockPos center) {
+        LevelChunk chunk = loaded(level, center);
+        if (chunk == null) return false;
+        if (!isCenter(chunk.getBlockState(center))) return true;
+        for (int plane = 0; plane < 3; plane++) {
+            boolean possible = true;
+            for (int i = 0; i < 9; i++) {
+                if (i == 4) continue;
+                int a = i % 3 - 1, b = i / 3 - 1;
+                BlockPos pos = switch (plane) {
+                    case 0 -> center.offset(a, 0, b);
+                    case 1 -> center.offset(a, b, 0);
+                    default -> center.offset(0, a, b);
+                };
+                LevelChunk part = loaded(level, pos);
+                if (part != null && !isRing(part.getBlockState(pos))) {
+                    possible = false;
+                    break;
+                }
+            }
+            if (possible) return false;
+        }
+        return true;
+    }
+
+    /** Keep optional AE2 types out of classes loaded on servers without AE2. */
+    private static final class Ae2 {
+        static List<BlockEntity> parts(ServerLevel level, BlockEntity self) {
+            if (!(self instanceof QuantumBridgeBlockEntity center) || center.isRemoved()
+                    || !center.isFormed() || !isCenter(center.getBlockState())) return List.of();
+            var cluster = center.getCluster();
+            if (cluster == null || cluster.isDestroyed() || cluster.getCenter() != center) return List.of();
+            var parts = new ArrayList<BlockEntity>(9);
+            var members = cluster.getBlockEntities();
+            while (members.hasNext()) {
+                var part = members.next();
+                if (part == null || part.isRemoved() || part.getLevel() != level || part.getCluster() != cluster
+                        || !part.isFormed() || parts.contains(part)) return List.of();
+                BlockPos pos = part.getBlockPos();
+                LevelChunk chunk = loaded(level, pos);
+                if (chunk == null || chunk.getBlockEntities().get(pos) != part
+                        || !(part == center ? isCenter(chunk.getBlockState(pos)) : isRing(chunk.getBlockState(pos)))) {
+                    return List.of();
+                }
+                parts.add(part);
+            }
+            return parts.size() == 9 && parts.contains(center) ? parts : List.of();
+        }
+    }
+
+    static void registerFormed(ServerLevel level, LevelChunk chunk) {
+        for (BlockEntity block : chunk.getBlockEntities().values()) {
+            if (Ae2.parts(level, block).isEmpty()) continue;
+            QuantumBridgeData data = QuantumBridgeData.get(level);
+            if (QuantumLimiterSwitch.enabled()) {
+                // On an ACTIVE restart, some AE2 onReady calls can precede our init.
+                // Manual scans must also leave all unregistered rings subject to quotas.
+                if (!data.contains(block.getBlockPos())) QuantumScan.changed(block);
+            } else {
+                data.add(block.getBlockPos());
             }
         }
-        return ae2Present;
     }
 
-    /** 由 mixin 在 {@code updateStatus} 尾部调用。 */
-    public static boolean onStatusUpdate(Object be, boolean wasFormed) {
-        if (!isAe2Present()) return wasFormed;
-
-        // 总开关：只在服务器启动时读取一次（见 QuantumLimiterSwitch 的说明），
-        // 关掉时直接返回，连反射都不做
-        if (!QuantumLimiterSwitch.enabled()) return wasFormed;
-
-        boolean formed;
-        try {
-            Method m = be.getClass().getMethod("isFormed");
-            formed = (Boolean) m.invoke(be);
-        } catch (Throwable t) {
-            return wasFormed;
+    static void check(ServerLevel level, BlockPos center, boolean registering) {
+        LevelChunk chunk = loaded(level, center);
+        if (chunk == null) return;
+        var parts = Ae2.parts(level, chunk.getBlockEntities().get(center));
+        QuantumBridgeData data = QuantumBridgeData.get(level);
+        if (parts.isEmpty()) {
+            if (data.contains(center) && confirmedGone(level, center)) data.remove(center);
+            return;
         }
-
-        // 只在「刚刚成型」这一刻判定
-        if (!formed || wasFormed) return formed;
-
-        try {
-            handleFormed(be);
-        } catch (Throwable t) {
-            CreateCIRAddition.LOGGER.warn("Create CIR Addition: Quantum ring check failed (ignored)", t);
+        if (data.contains(center)) return;
+        if (registering || isInHomeZone(level, center)) {
+            data.add(center);
+            return;
         }
-        return formed;
-    }
-
-    // ------------------------------------------------------------------
-    // 判定
-    // ------------------------------------------------------------------
-
-    private static void handleFormed(Object be) throws Exception {
-        BlockEntity self = (BlockEntity) be;
+        if (!QuantumLimiterSwitch.enabled()) return;
+        data.purgeStale(level);
         var log = CreateCIRAddition.LOGGER;
-
-        // 只在中心（quantum_link）判定，避免 9 个方块各判一次
-        if (!isCenter(be)) return;
-
-        if (!(self.getLevel() instanceof ServerLevel level)) return;
 
         int limitNear = CirConfig.QUANTUM_LIMIT_NEAR.get();
         int radiusNear = CirConfig.QUANTUM_RADIUS_NEAR.get();
         int limitFar = CirConfig.QUANTUM_LIMIT_FAR.get();
         int radiusFar = CirConfig.QUANTUM_RADIUS_FAR.get();
         int otherLimit = CirConfig.OTHER_DIMENSION_LIMIT.get();
-
-        BlockPos center = self.getBlockPos().immutable();
-
-        // ---- 基地豁免：基地半径内不限制量子环数量 ----
-        // 注意：这里也要登记，否则这座桥没进表，下次区块加载还会再走一遍，
-        // 虽然不判定但仍然会重复计算。登记之后由 countOutsideHome 把它排除在配额之外。
-        if (isInHomeZone(level, center)) {
-            log.info("Create CIR Addition: {} is inside the base exemption zone, allowing", center);
-            QuantumBridgeData.get(level).add(center);
-            return;
-        }
-
-        QuantumBridgeData data = QuantumBridgeData.get(level);
-
-        // 顺手清掉已经拆掉的桥，避免"幽灵桥"一直占配额
-        int purged = data.purgeStale(level);
-        if (purged > 0) {
-            log.info("Create CIR Addition: purged {} stale ring record(s)", purged);
-        }
-
-        // ============================================================
-        // 只靠登记表确认，不再追踪「玩家放置」事件
-        // ------------------------------------------------------------
-        // 曾经加过 BlockEvent.EntityPlaceEvent 的追踪，但那条路能被绕开：
-        // 活塞推方块、/setblock、结构方块、粘性活塞拉回等等都不会触发
-        // EntityPlaceEvent，玩家可以把桥「搬」成型而躲过判定。
-        // 所以现在只看一件事：这个坐标登记过没有。
-        //   已登记 → 老桥，区块加载重算，跳过
-        //   未登记 → 一律走完整判定（不管它是怎么被放出来的）
-        // ============================================================
-        if (data.contains(center)) {
-            log.debug("Create CIR Addition: {} already registered, skipping (likely chunk reload)", center);
-            return;
-        }
-
-        // 未登记 = 第一次见到这座桥，走完整判定
-        log.info("Create CIR Addition: {} is not registered yet, running the limit check", center);
 
         boolean overworld = level.dimension().equals(net.minecraft.world.level.Level.OVERWORLD);
 
@@ -138,7 +141,7 @@ public final class QuantumGuard {
             if (otherLimit > 0 && countBefore >= otherLimit) {
                 log.info("Create CIR Addition: dimension {} already has {} bridges (limit {}); dismantled",
                     level.dimension().location(), countBefore, otherLimit);
-                reject(be, level, center);
+                reject(parts, level, center);
                 return;
             }
             data.add(center);
@@ -150,7 +153,10 @@ public final class QuantumGuard {
         }
 
         // ---- 主世界：两级半径 ----
-        if (limitNear <= 0 && limitFar <= 0) return;   // 都关掉 = 不限制
+        if (limitNear <= 0 && limitFar <= 0) {
+            data.add(center);
+            return;
+        }
 
         int near = limitNear > 0 ? countOutsideHome(level, data, center, radiusNear) : 0;
         int far = limitFar > 0 ? countOutsideHome(level, data, center, radiusFar) : 0;
@@ -176,12 +182,23 @@ public final class QuantumGuard {
             level.dimension().location(), center
         );
 
-        reject(be, level, center);
+        reject(parts, level, center);
     }
 
-    /** 超限处置：拆桥 + 闪电 + 提示 */
-    private static void reject(Object be, ServerLevel level, BlockPos center) {
-        dismantle(be, level, center);
+    /** Reject only the exact entities validated after AE2 finished its update loop. */
+    private static void reject(List<BlockEntity> parts, ServerLevel level, BlockPos center) {
+        if (!QuantumLimiterSwitch.enabled() || QuantumBridgeData.get(level).contains(center)) return;
+        // Setting the center breaks the cluster. Neighbor callbacks can replace blocks,
+        // so recheck the identity of every ring part before touching it.
+        if (!level.setBlockAndUpdate(center, net.minecraft.world.level.block.Blocks.OBSIDIAN.defaultBlockState())) return;
+        for (BlockEntity part : parts) {
+            BlockPos pos = part.getBlockPos();
+            if (center.equals(pos)) continue;
+            LevelChunk chunk = loaded(level, pos);
+            if (chunk != null && chunk.getBlockEntities().get(pos) == part && isRing(chunk.getBlockState(pos))) {
+                level.removeBlock(pos, false);
+            }
+        }
         strikeLightning(level, center);
         notifyNearbyPlayers(level, center);
     }
@@ -203,35 +220,6 @@ public final class QuantumGuard {
             }
         }
         return n;
-    }
-
-    /** 桥被拆掉时注销登记，供 mixin 调用 */
-    public static void onUnformed(Object be) {
-        if (!isAe2Present()) return;
-        try {
-            BlockEntity self = (BlockEntity) be;
-            if (!isCenter(be)) return;
-            if (!(self.getLevel() instanceof ServerLevel level)) return;
-            QuantumBridgeData data = QuantumBridgeData.get(level);
-            data.remove(self.getBlockPos());
-        } catch (Throwable t) {
-            CreateCIRAddition.LOGGER.debug("Create CIR Addition: failed to unregister ring", t);
-        }
-    }
-
-    /** 判断是不是桥中心（量子链接仓） */
-    private static boolean isCenter(Object be) {
-        try {
-            Method m = be.getClass().getDeclaredMethod("isCenter");
-            m.setAccessible(true);
-            return (Boolean) m.invoke(be);
-        } catch (Throwable t) {
-            try {
-                return ((BlockEntity) be).getBlockState().getBlock().toString().contains("quantum_link");
-            } catch (Throwable ignored) {
-                return false;
-            }
-        }
     }
 
     /**
@@ -258,55 +246,6 @@ public final class QuantumGuard {
     // ------------------------------------------------------------------
     // 处置
     // ------------------------------------------------------------------
-
-    /**
- * 拆掉整座桥：先取部件坐标逐个替换成空气，然后在中心位置留下黑曜石。
- *
- * 中心方块（量子链接仓）<b>不掉落</b>——直接消失，不给玩家退还物品，
- */
-    private static void dismantle(Object be, ServerLevel level, BlockPos center) {
-        List<BlockPos> parts = collectParts(be);
-        for (BlockPos p : parts) {
-            try {
-                level.removeBlock(p, false);
-            } catch (Throwable t) {
-                CreateCIRAddition.LOGGER.debug("Create CIR Addition: Failed to remove quantum ring block {}", p, t);
-            }
-        }
-
-        // 中心位置留下黑曜石（中心方块本身不掉落）
-        try {
-            level.setBlockAndUpdate(center, net.minecraft.world.level.block.Blocks.OBSIDIAN.defaultBlockState());
-        } catch (Throwable t) {
-            CreateCIRAddition.LOGGER.debug("Create CIR Addition: Failed to place obsidian", t);
-        }
-    }
-
-    /** 从集群里取出所有组成方块的坐标 */
-    @SuppressWarnings("unchecked")
-    private static List<BlockPos> collectParts(Object be) {
-        List<BlockPos> out = new ArrayList<>();
-        try {
-            Method getCluster = be.getClass().getMethod("getCluster");
-            Object cluster = getCluster.invoke(be);
-            if (cluster != null) {
-                Method getBlockEntities = cluster.getClass().getMethod("getBlockEntities");
-                Iterator<Object> it = (Iterator<Object>) getBlockEntities.invoke(cluster);
-                while (it != null && it.hasNext()) {
-                    Object part = it.next();
-                    if (part instanceof BlockEntity partBe) {
-                        out.add(partBe.getBlockPos().immutable());
-                    }
-                }
-            }
-        } catch (Throwable t) {
-            CreateCIRAddition.LOGGER.debug("Create CIR Addition: Failed to collect ring parts, falling back to center block only", t);
-        }
-        if (out.isEmpty() && be instanceof BlockEntity blockEntity) {
-            out.add(blockEntity.getBlockPos().immutable());
-        }
-        return out;
-    }
 
     /** 在原位置召唤一道闪电（纯视觉效果，不点燃方块、不伤害实体） */
     private static void strikeLightning(ServerLevel level, BlockPos center) {
@@ -413,43 +352,23 @@ public final class QuantumGuard {
  * 供 {@code /cir quantum scan} 使用。
  */
     public static int scanLoadedBridges(ServerLevel level) {
-        int added = 0;
+        if (!isAe2Present()) return 0;
         try {
             QuantumBridgeData data = QuantumBridgeData.get(level);
+            data.purgeStale(level);
             int before = data.size();
-
-            Object chunkMap = level.getChunkSource().chunkMap;
-            Method getChunks = net.minecraft.server.level.ChunkMap.class.getDeclaredMethod("getChunks");
-            getChunks.setAccessible(true);
-            Iterable<?> holders = (Iterable<?>) getChunks.invoke(chunkMap);
-            if (holders == null) return 0;
-
-            for (Object holder : holders) {
-                Object chunk = null;
-                try {
-                    Method getChunk = holder.getClass().getMethod("getTickingChunk");
-                    chunk = getChunk.invoke(holder);
-                } catch (Throwable ignored) {
-                    continue;
-                }
-                if (!(chunk instanceof LevelChunk lc)) continue;
-
-                for (BlockEntity be : lc.getBlockEntities().values()) {
-                    if (!QNB_BE_CLASS.equals(be.getClass().getName())) continue;
-                    if (!isCenter(be)) continue;
-                    data.add(be.getBlockPos());
-                }
+            var holders = QuantumScan.holders(level);
+            while (holders.hasNext()) {
+                QuantumScan.scan(level, holders.next().getPos());
             }
-
-            added = data.size() - before;
-            CreateCIRAddition.LOGGER.info(
-                "Create CIR Addition: scan on {} registered {} ring(s), {} total",
-                level.dimension().location(), added, data.size()
-            );
-        } catch (Throwable t) {
-            CreateCIRAddition.LOGGER.warn("Create CIR Addition: ring scan failed", t);
+            int added = data.size() - before;
+            CreateCIRAddition.LOGGER.info("Quantum scan in {} registered {} ring(s), {} total",
+                    level.dimension().location(), added, data.size());
+            return added;
+        } catch (ReflectiveOperationException | RuntimeException | LinkageError ex) {
+            CreateCIRAddition.LOGGER.warn("Quantum ring scan failed", ex);
+            return 0;
         }
-        return added;
     }
 
     /** 生成全局统计：主世界多少座、其中基地内/基地外各多少、其他维度各多少。 */

@@ -1,6 +1,6 @@
 {
   "stock_bridge.crafting": "Prefer ME crafting patterns when Create stock is insufficient (stockBridgePreferCrafting = %s)",
-  "stock_bridge.crafting_unavailable": "Crafting preference requires Create 6.0.10, Stock Bridge 0.2.0 and AE2 19.2.20.",
+  "stock_bridge.crafting_unavailable": "Crafting preference is unavailable. Check that Create, Stock Bridge and AE2 are installed and their crafting interfaces are compatible.",
   "stock_bridge.crafting_inactive": "Preference enabled. Turn on create and stockBridgeOptimization for it to take effect.",
   "stock_bridge.nearby": "Prefer nearby Create stock over distant ME bridges (stockBridgePreferNearby = %s)",
   "stock_bridge.unavailable": "Requires Create 6.0.10, Stock Bridge 0.2.0 and AE2.",

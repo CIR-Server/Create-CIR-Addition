@@ -4,8 +4,11 @@ import com.mojang.brigadier.arguments.BoolArgumentType;
 import com.mojang.brigadier.arguments.IntegerArgumentType;
 import com.cirserver.createciraddition.CreateCIRAddition;
 import com.cirserver.createciraddition.compat.CompatibilityPatches;
+import com.cirserver.createciraddition.compat.StockBridgeCraftingSupport;
 import com.cirserver.createciraddition.config.CirConfig;
 import com.cirserver.createciraddition.config.ModuleManager;
+import com.cirserver.createciraddition.quantum.QuantumCommand;
+import com.cirserver.createciraddition.quantum.QuantumLimiterSwitch;
 import com.mojang.brigadier.builder.LiteralArgumentBuilder;
 import net.minecraft.commands.CommandSourceStack;
 import net.neoforged.neoforge.common.ModConfigSpec.BooleanValue;
@@ -94,19 +97,17 @@ public class HomeEvents {
         }
     }
 
-    /** 服务器启动完成：固化量子环总开关，并在基地未初始化时用出生点补上 */
+    /** 先初始化基地，再恢复当前存档的量子环登记及预警状态。 */
     @SubscribeEvent
     public static void onServerStarted(ServerStartedEvent event) {
         try {
             MinecraftServer server = event.getServer();
 
-            // 量子环限制总开关：只在启动时读一次，之后 /reload 和配置热重载都改不动
-            com.cirserver.createciraddition.quantum.QuantumLimiterSwitch.init();
-
             HomeData data = HomeData.get(server);
             if (!data.isInitialized()) {
                 data.initFromSpawn(server.overworld());
             }
+            QuantumLimiterSwitch.init(server);
         } catch (Throwable t) {
             CreateCIRAddition.LOGGER.warn("Create CIR Addition: Base initialization failed", t);
         }
@@ -116,6 +117,9 @@ public class HomeEvents {
     @SubscribeEvent
     public static void onRegisterCommands(RegisterCommandsEvent event) {
         com.cirserver.createciraddition.command.LanguageCommand.register(event.getDispatcher());
+        // Carpet hooks this literal's requirement here to customize scan permissions only.
+        QuantumCommand.register(event.getDispatcher(),
+                Commands.literal("quantum").requires(source -> source.hasPermission(4)));
         event.getDispatcher().register(
             Commands.literal("cir")
                 // 根节点不设权限，每个子命令自己声明，这样普通玩家也能开垃圾桶
@@ -162,33 +166,6 @@ public class HomeEvents {
                         );
                         return 1;
                     })
-                )
-                // /cir quantum scan —— 把已加载区域里的桥批量登记，结果扔到屏幕右下角（4 级）
-                .then(Commands.literal("quantum")
-                    .requires(source -> source.hasPermission(4))
-                    .then(Commands.literal("scan")
-                        .executes(ctx -> {
-                            var source = ctx.getSource();
-                            var level = source.getLevel();
-                            var server = source.getServer();
-
-                            com.cirserver.createciraddition.quantum.QuantumGuard
-                                .scanLoadedBridges(level);
-
-                            Component report = com.cirserver.createciraddition.quantum.QuantumGuard
-                                .buildScanReport(server, level,
-                                    com.cirserver.createciraddition.i18n.CirLanguage.forSource(source));
-
-                            var player = source.getPlayer();
-                            if (player != null) {
-                                // 第二参数 true = action bar（屏幕右下角）
-                                player.sendSystemMessage(report, true);
-                            } else {
-                                source.sendSuccess(() -> report, false);
-                            }
-                            return 1;
-                        })
-                    )
                 )
                 // /cir cleanup —— 立即扫一次地（4 级）
                 .then(Commands.literal("cleanup")
@@ -265,11 +242,9 @@ public class HomeEvents {
                         // TrashBin 是静态单例，专用服务器上客户端那份永远是 null ——
                         // 不同步的话客户端看不到物品，点一下还会触发 closeContainer 关窗。
                         if (player instanceof ServerPlayer serverPlayer) {
-                            java.util.List<net.minecraft.world.item.ItemStack> snapshot =
-                                new java.util.ArrayList<>(bin.getTotalItems());
-                            for (int i = 0; i < bin.getTotalItems(); i++) {
-                                snapshot.add(bin.getItemAt(i));
-                            }
+                            // Later pages are synchronized through the menu slots. Keep this limit
+                            // in CIR so adding or reordering command lambdas cannot change the packet.
+                            var snapshot = new java.util.ArrayList<>(bin.getPage(0));
                             net.neoforged.neoforge.network.PacketDistributor.sendToPlayer(
                                 serverPlayer,
                                 new com.cirserver.createciraddition.network.TrashBinSyncPayload(
@@ -365,9 +340,9 @@ public class HomeEvents {
     private static int stockBridgeOption(CommandSourceStack source, BooleanValue option, Boolean enabled) {
         var language = com.cirserver.createciraddition.i18n.CirLanguage.forSource(source);
         boolean crafting = option == CirConfig.STOCK_BRIDGE_PREFER_CRAFTING;
-        String bridge = version("createstockbridge"), create = version("create"), ae2 = version("ae2");
-        boolean supported = crafting ? CompatibilityPatches.enableStockBridgeCrafting(bridge, create, ae2)
-                : CompatibilityPatches.enableStockBridge(bridge, "6.0.10".equals(create), ae2 != null);
+        boolean supported = crafting ? StockBridgeCraftingSupport.available()
+                : CompatibilityPatches.enableStockBridge(version("createstockbridge"),
+                        "6.0.10".equals(version("create")), version("ae2") != null);
         if (!supported) {
             source.sendFailure(language.text(crafting ? "stock_bridge.crafting_unavailable" : "stock_bridge.unavailable"));
             return 0;

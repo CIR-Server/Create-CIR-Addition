@@ -26,7 +26,9 @@ Boss Guard 由 NeoForge Carpet 的 `/carpet apotheosis bossGuard` 接管。旧 C
 
 Create CIR Addition 最初为 CIR 服务器开发，为机械动力整合包提供性能优化、兼容修复、管理工具和可选联动。
 
-> **3.7.0-rc1 候选版** · 升级前请备份存档，先在副本上测试。客户端和服务端需同步更新至 `3.7.0-rc1`，网络协议为 `3.7.0`。请先核对[前置与安装](#前置与安装)。
+> **3.7.0-rc2 候选版** · 升级前请备份存档，先在副本上测试。客户端和服务端需同步更新至 `3.7.0-rc2`，网络协议为 `3.7.0`。请先核对[前置与安装](#前置与安装)。
+
+专用服务端加载完成后，可在游戏日志中查看 CIR ADDITION 横幅、版本和已启用的配置。升级旧存档时，量子环限制将保持关闭，需重新登记。
 
 [机械动力优化](#机械动力优化) · [机械动力修复](#机械动力修复) · [新增功能](#新增功能) · [模组联动](#模组联动) · [注册指令](#注册指令) · [配置文件](#配置文件) · [前置与安装](#前置与安装)
 
@@ -183,27 +185,16 @@ java.lang.IllegalArgumentException: Empty stacks are not allowed
 
 #### 量子环数量与密度限制
 
-> 需要 AE2。没装的话整个功能跳过，其他功能不受影响。
+需要 AE2，默认关闭。每个存档独立保存启用阶段、剩余时间和量子环坐标。以下管理指令需要 4 级权限，也可将 `/cir quantumRing` 写作 `/cir quantum`。Carpet 的 `cirQuantumScan` 规则只调整两个别名下的 `scan` 权限。
 
-限制 ME 量子环（`ae2:quantum_ring` + `ae2:quantum_link`）的密集程度以迫使玩家更多使用机械动力的物理系统：
+1. 执行 `/cir quantumRing enable` 开始登记。CIR 会持续扫描各维度已加载、已成型的 ME 量子环，此时不会限制新环。请让玩家加载已有的量子环。
+2. 使用 `/cir setHome <x> <y> <z>` 手动设置主世界基地，并检查 `config/create_cir_addition.toml` 中的半径和数量上限。默认出生点不能代替手动设置。
+3. 执行 `/cir quantumRing initialized` 开始预警。服务器立即向所有在线玩家广播基地坐标、豁免半径和剩余时间，之后每 12,000 游戏刻提醒一次。预警期间仍会登记旧环。移动基地或更改豁免半径会重新开始完整预警并立即通知玩家。
+4. 经过 144,000 游戏刻且待处理的扫描全部完成后，正式限制新环。正常 20 TPS 下约为两小时，每十分钟提醒一次。调速会改变实际等待时间，停服期间暂停计时，重启后继续。
 
-- **主世界**：半径 1024 格内最多 2 座、4096 格内最多 4 座（两级同时满足）
-- **其他维度**：每个维度最多 4 座，不看距离
-- **基地豁免**：主基地半径 256 格内不限制
+用 `/cir quantumRing status` 查看阶段和剩余时间。预警期间执行 `/cir quantumRing cancel` 可取消倒计时并继续登记，再次确认时重新计时。执行 `/cir quantumRing disable` 会停用自动登记和限制，保留已登记的坐标。`/cir quantum scan` 可手动补登记当前维度已加载的环并查看统计。
 
-首次安装量子环，当多方块结构成型时会立刻收到提示，并提示附近剩余可建造数量
-
-超出限制的新环会在成型瞬间被拆除，原地留一块黑曜石，并召唤一道**纯视觉效果**的闪电。
-
-计数基于一张持久化的「已登记环坐标表」，不依赖区块加载 —— 半径 4096 格等于 512×512 个区块，实时扫描根本不现实。
-
-基地位置可以通过指令 设置 (op level=4) 或 查询 (op level >=0) ，扫描指令 `/cir quantum scan`可用于扫描添加已加载的所有量子环。
-
-扫描获得的量子环坐标将被保存在文件中而非缓存，因此游戏重启后仍会被调用。
-
-数量上限、基地豁免半径、以及是否启用本功能，都可以在 `config/create_cir_addition.toml` 里调整。
-
-P.S. 为防止玩家使用活塞，实体方块化等方式绕开方块放置检测创建量子环，本mod采用的方案为检测到量子环成型（未被加载的量子环被加载时也会被判定为多方块成型）后对照已被扫描的量子环清单决定该量子环是否触发提示或拆除。
+默认设置在主世界基地半径 256 格内豁免，基地外需同时满足半径 1,024 格内最多 2 座、4,096 格内最多 4 座。其他维度各限 4 座。CIR 在多方块结构成型时核对持久化登记表。超限的新环会被拆除，原地留下黑曜石并出现一道纯视觉闪电。**未在预警结束前加载登记的旧环可能被视为新环。**
 
 #### 空间锚与 Sable 移动结构
 
@@ -234,13 +225,13 @@ ThroughputQuest 补丁用 AE2 公开 getter 替换已移除的 AdvancedAE 私有
 
 #### 库存桥接优化
 
-需要 Create: AE2 Stock Bridge（`createstockbridge`）**0.2.0**、Create 和 AE2。每台桥接器独立缓存库存，跳过无变化的重新挂载。预约物品只扣除实际预约数量。
+库存缓存补丁需要 Create: AE2 Stock Bridge（`createstockbridge`）**0.2.0**、Create 和 AE2。每台桥接器独立缓存库存，跳过无变化的重新挂载。预约物品只扣除实际预约数量。
 
 Create 6.0.10 下，空闲物流桥自动跳过空输入槽扫描。未挂单且库存版本、连接和网络均未变化时，复用库存摘要。保留原来的 20 刻检查，普通箱子、其他桥接器和无法提供变更版本的库存照常轮询。
 
 `/cir stockBridgePreferNearby` 查询就近补货状态，追加 `true` 或 `false` 可立即修改并保存。默认关闭。开启后，优先使用请求器所在区块及东南西北四个邻区块内、红石优先级不低于远端 ME 桥的库存链接。斜角不算，不加载区块。保留库存去重、缺货回退、红石请求器的分次和一次发齐模式。
 
-`/cir stockBridgePreferCrafting` 查询合成优先设置。默认开启，查询和修改均需 2 级权限。追加 `true` 或 `false` 即可切换并保存。需要 Create 6.0.10、Stock Bridge 0.2.0、AE2 19.2.20，并开启 `create` 和 `stockBridgeOptimization`。
+`/cir stockBridgePreferCrafting` 查询合成优先设置。默认开启，查询和修改均需 2 级权限。追加 `true` 或 `false` 即可切换并保存。开启 `create` 和 `stockBridgeOptimization` 后生效。此项不限定 Create、Stock Bridge 或 AE2 的具体版本。启动时检查 AE2 合成逻辑和桥接样板接口，缺少模组或接口不兼容时跳过此项，命令会提示功能不可用。
 
 ME 规划合成时，若机械动力库存不足以满足当前物品的剩余需求，AE2 会先尝试其他合成或处理样板。材料不够时，物流桥仍可补足差额。库存够用或只有物流桥样板时沿用原有顺序。此设置也适用于中间材料，已提交给合成 CPU 的任务保持原计划。
 
@@ -263,7 +254,12 @@ ME 规划合成时，若机械动力库存不足以满足当前物品的剩余�
 | `/cir home` | 0 | 查看当前基地坐标（**所有玩家可用**） |
 | `/profile create [ticks]` | 2 | 按维度和坐标报告机械动力动力传播、方块实体、动态结构及 Sable 的耗时。默认 100 刻，可设为 20–1200 刻。 |
 | `/profile create chunkloads [维度]` | 2 | 按维度查看直接持票的区块数、重叠热点和来源。可识别 Power Loader 列车及 Sable 结构。 |
-| `/cir quantum scan` | 4 | 扫描当前维度已加载区域，把现有量子环补登记进表 |
+| `/cir quantumRing enable` | 4 | 开始登记各维度已加载的量子环，需要 AE2 |
+| `/cir quantumRing initialized` | 4 | 确认已手动设定基地，启动两小时预警 |
+| `/cir quantumRing status` | 4 | 查看当前阶段和预警剩余时间 |
+| `/cir quantumRing cancel` | 4 | 取消当前预警，回到登记阶段 |
+| `/cir quantumRing disable` | 4 | 停止自动登记和限制，保留坐标，也可关闭旧版迁移提示 |
+| `/cir quantum scan` | 4 | 补登记当前维度已加载的量子环，查看统计 |
 | `/cir cleanup` | 4 | 立即清理地面掉落物（旗帜、潜影盒、附魔物品会跳过） |
 | `/cir forceCleanup` | 4 | 强制清扫：倒计时后清空所有掉落物，不进垃圾桶 |
 | `/cir trashBin` | 0 | 打开垃圾桶（**所有玩家可用**） |
@@ -339,14 +335,10 @@ quantumLimitFar = 4
 quantumRadiusFar = 4096
 otherDimensionLimit = 4
 homeRadius = 256
-quantumLimiterEnabled = true    # 总开关，改这个必须重启
+quantumLimiterEnabled = false    # 仅用于识别旧版配置
 ```
 
-> **`quantumLimiterEnabled` 只在服务器启动时读取一次。**
->
-> `/reload` 和配置热重载都会刻意忽略它。因为限制依赖一张持久化登记表，运行中途切换会让表内内容和游戏对不上：关掉时表还在（重新打开会把老记录当有效量子环），打开时现有量子环全部未登记（下次区块加载会被当新桥判一遍）。
->
-> 要改必须重启游戏。
+启用阶段由存档保存，使用 `/cir quantumRing` 管理。
 
 ### 彩虹名称
 
@@ -406,7 +398,7 @@ stockBridgeBatchMaxWaitTicks = 200
 | NeoForge | **必需** | 21.1+ |
 | Create | **必需** | 6.0.x，推荐 6.0.10 |
 | Sodium | **仅客户端必需** | ≥ 0.8，验证版本为 0.8.13 |
-| [NeoForge Carpet](https://github.com/CIR-Server/NeoForge-Carpet) | **专用服务端必需**，客户端可选 | 最低 1.2.0 正式版，推荐 1.3.0-rc1 |
+| [NeoForge Carpet](https://github.com/CIR-Server/NeoForge-Carpet) | **专用服务端必需**，客户端可选 | 最低 1.2.0 正式版，推荐 1.3.0-rc2 |
 | AE2 | 可选 | 19+（用于量子环限制等联动） |
 | Apotheosis | 可选 | 彩虹名称联动所需 |
 | KubeJS | 可选 | 彩虹名称联动所需 |
@@ -422,16 +414,13 @@ AE2、Apotheosis 等均为可选联动。客户端未安装 NeoForge Carpet 也�
 
 ## 升级与版本兼容
 
-**3.7.0-rc1 仅接受 `3.7.0` 网络协议。** 即使关闭网络优化也会检查版本。请同步更新客户端和服务端并重启，3.6.1 及更早版本无法连接。
+**3.7.0-rc2 仅接受 `3.7.0` 网络协议。** 即使关闭网络优化也会检查版本。请同步更新客户端和服务端并重启，3.6.1 及更早版本无法连接。
 
 升级前请备份世界，移除旧版 CIR Addition JAR。首次加载世界时，若同时安装了 AE2 和 Sable，默认会清理指向 Sable 预留区块的空间锚运算票。若需保留这些票，请在首次启动前关闭 `sableAnchorGuard`。
 
 ### 量子环登记迁移
 
-从旧版本升级时：
-
-- **老的量子环不会自动登记**。升级后进游戏跑一次 `/cir quantum scan`，把现有环补进表里，否则它们会被当成新桥重新判定一遍
-- 如果你的存档里有大量量子环且已超出当前限制，**建议先跑 scan 再改限制值**
+旧配置中的 `quantumLimiterEnabled = true` 只用于识别旧版曾启用的限制。升级后限制默认关闭，管理员登录时会看到迁移提示。请依次执行 `/cir quantumRing enable`、`/cir setHome <x> <y> <z>` 和 `/cir quantumRing initialized`，并提醒玩家及时加载各维度的旧环。若要保持关闭，执行 `/cir quantumRing disable` 即可取消迁移提示。
 
 ## 更新记录
 
@@ -463,7 +452,9 @@ README 按功能组织，逐版本的改动集中在 [CHANGELOG.md](CHANGELOG.md
 
 Originally built for the CIR server, Create CIR Addition provides performance improvements, compatibility fixes, administration tools and optional integrations for Create modpacks.
 
-> **3.7.0-rc1** · Back up your world and test on a copy before upgrading. Update both clients and servers to `3.7.0-rc1` for protocol `3.7.0`. Check the [installation requirements](#requirements-and-installation) first.
+> **3.7.0-rc2** · Back up your world and test on a copy before upgrading. Update both clients and servers to `3.7.0-rc2` for protocol `3.7.0`. Check the [installation requirements](#requirements-and-installation) first.
+
+After startup, the dedicated server writes the CIR ADDITION banner, version and enabled settings to the game log. Quantum ring limits stay off on upgraded worlds until you register existing rings and complete the warning period.
 
 [Create optimization](#create-optimization) · [Create fixes](#create-fixes) · [New features](#new-features) · [Mod integrations](#mod-integrations) · [Commands](#commands) · [Configuration](#configuration) · [Requirements and installation](#requirements-and-installation)
 
@@ -620,27 +611,16 @@ On first world load the spawn point becomes the base. Change it with `/cir setHo
 
 #### Quantum ring limits
 
-> Requires AE2. Without it the feature is skipped entirely; nothing else is affected.
+Requires AE2 and defaults to off. Each world saves its activation phase, remaining time and ring positions. These commands require permission level 4. Both `/cir quantumRing` and `/cir quantum` accept the same subcommands. Carpet’s `cirQuantumScan` rule changes permissions only for `scan` under either alias.
 
-Caps how densely ME quantum rings (`ae2:quantum_ring` + `ae2:quantum_link`) can be placed, so players lean on Create's physical systems instead:
+1. Run `/cir quantumRing enable` to start registration. CIR keeps scanning all dimensions for loaded, formed ME rings. Limits remain off. Ask players to load their existing rings.
+2. Set the Overworld base with `/cir setHome <x> <y> <z>` and check the radii and limits in `config/create_cir_addition.toml`. The default spawn point does not count as an explicit base.
+3. Run `/cir quantumRing initialized` to start the warning period. The server broadcasts the base coordinates, exemption radius and remaining time immediately, then every 12,000 game ticks. Registration continues. Moving the base or changing its exemption radius restarts the full warning period and sends a new notice.
+4. Limits take effect after 144,000 game ticks and completion of pending scans. At 20 TPS this gives players two hours with a reminder every ten minutes. Tick rate changes affect real time. The countdown pauses during downtime and resumes after restart.
 
-- **Overworld**: at most 2 within 1024 blocks and at most 4 within 4096 blocks (both conditions must hold)
-- **Other dimensions**: at most 4 per dimension, distance-independent
-- **Base exemption**: unlimited within 256 blocks of the main base
+Use `/cir quantumRing status` to check the phase and remaining time. During the warning period, `/cir quantumRing cancel` returns to registration. Confirming again starts a full countdown. Use `/cir quantumRing disable` to stop automatic registration and enforcement while keeping registered positions. Run `/cir quantum scan` to register loaded rings in the current dimension manually and view the counts.
 
-The first time a ring multiblock completes, the player is notified on the spot, along with how many placements remain nearby.
-
-A ring that breaks the limit is dismantled the instant it completes, leaving a single obsidian block and a **visual-only** lightning strike.
-
-Counting runs off a persistent registry of ring positions rather than chunk scanning — a 4096-block radius covers 512×512 chunks, so live scanning is simply not viable.
-
-The base can be set with a command (op level 4) and queried by anyone (op level ≥ 0). `/cir quantum scan` can be used to register every loaded ring into the table.
-
-Scanned positions are written to disk rather than kept in memory, so they survive a restart.
-
-Limits, the base exemption radius, and whether the feature is enabled at all are configurable in `config/create_cir_addition.toml`.
-
-> **P.S.** To keep players from sidestepping placement detection with pistons, block-entity conversion or similar tricks, the mod does not hook block placement at all. It hooks the moment a ring multiblock *completes* — which also covers a ring that was loaded from an unloaded chunk — and then compares it against the scanned registry to decide whether it gets the notification or the axe.
+By default, rings within 256 blocks of the Overworld base are exempt. Elsewhere in the Overworld both caps apply, with up to two rings within 1,024 blocks and four within 4,096 blocks. Other dimensions each allow four rings. CIR checks the saved registry when a ring forms. Newly formed rings over the limit are dismantled, leaving obsidian and a visual lightning effect. **Old rings that remain unloaded through registration and the warning period may be counted as new.**
 
 #### Spatial anchors and Sable structures
 
@@ -671,13 +651,13 @@ The ThroughputQuest patch replaces calls to AdvancedAE's removed private accesso
 
 #### Stock Bridge optimization
 
-Requires Create: AE2 Stock Bridge (`createstockbridge`) **0.2.0**, Create and AE2. CIR caches stock per bridge, skips redundant storage remounts and subtracts only the reserved quantity from available stock.
+Stock caching requires Create: AE2 Stock Bridge (`createstockbridge`) **0.2.0**, Create and AE2. CIR caches stock per bridge, skips redundant storage remounts and subtracts only the reserved quantity from available stock.
 
 On Create 6.0.10, idle bridges skip empty input scans and reuse stock summaries when the grid, links and inventory revisions are unchanged and no orders are pending. The 20-tick check stays active. Unversioned inventories and other bridges still use normal polling.
 
 Use `/cir stockBridgePreferNearby` to check the setting. Append `true` or `false` to change and save it. The default is off. When enabled, Create stock links in the requester’s chunk or its four side neighbours take precedence over a distant ME bridge of equal or lower redstone priority. Diagonal chunks do not qualify. This never loads chunks and retains deduplication, fallback and both redstone request modes.
 
-Use `/cir stockBridgePreferCrafting` to check crafting preference. It defaults to on. Append `true` or `false` to change and save it. Both operations require permission level 2. This feature requires Create 6.0.10, Stock Bridge 0.2.0 and AE2 19.2.20 with `create` and `stockBridgeOptimization` enabled.
+Use `/cir stockBridgePreferCrafting` to check crafting preference. It defaults to on. Append `true` or `false` to change and save it. Both operations require permission level 2. Enable both `create` and `stockBridgeOptimization` for this setting to take effect. This option has no exact version requirement for Create, Stock Bridge or AE2. CIR checks the AE2 planner and bridge pattern interfaces at startup. If a mod is missing or the interfaces are incompatible, CIR skips the patch and the command reports it as unavailable.
 
 When Create stock falls short of the remaining demand for an item, AE2 tries other crafting or processing patterns first. The bridge can still supply a shortfall if ingredients run out. Existing priorities apply when Create has enough stock or the bridge is the only option. This also covers intermediate ingredients. Jobs already submitted to a crafting CPU keep their original plans.
 
@@ -700,7 +680,12 @@ Use `/cir` for administration and `/profile create` for Create diagnostics.
 | `/cir home` | 0 | Show current base coordinates |
 | `/profile create [ticks]` | 2 | Profile kinetic propagation, Create block entities and contraptions, and Sable by dimension and location. Defaults to 100 ticks and accepts 20–1200. |
 | `/profile create chunkloads [dimension]` | 2 | Report distinct directly ticketed chunks, overlaps, and owners across dimensions. Identifies Power Loader trains and Sable structures when available. |
-| `/cir quantum scan` | 4 | Scan loaded chunks of this dimension and register existing rings |
+| `/cir quantumRing enable` | 4 | Begin registering loaded rings across dimensions. Requires AE2 |
+| `/cir quantumRing initialized` | 4 | Start the two-hour warning period after setting a base |
+| `/cir quantumRing status` | 4 | Show the current phase and remaining warning time |
+| `/cir quantumRing cancel` | 4 | Cancel a running countdown and return to registration |
+| `/cir quantumRing disable` | 4 | Stop automatic registration and limits, keep saved positions or dismiss the migration notice |
+| `/cir quantum scan` | 4 | Register loaded rings in this dimension and show counts |
 | `/cir cleanup` | 4 | Sweep dropped items immediately (banners, shulker boxes and enchanted items are skipped) |
 | `/cir forceCleanup` | 4 | Force sweep: countdown, then clear every dropped item without binning it |
 | `/cir trashBin` | 0 | Open the trash bin (**available to everyone**) |
@@ -776,14 +761,10 @@ quantumLimitFar = 4
 quantumRadiusFar = 4096
 otherDimensionLimit = 4
 homeRadius = 256
-quantumLimiterEnabled = true    # master switch, restart required
+quantumLimiterEnabled = false    # Legacy migration marker only
 ```
 
-> **`quantumLimiterEnabled` is read once at startup.**
->
-> `/reload` and config hot-reload deliberately ignore it. The limiter depends on a persistent registry, and flipping the switch mid-run leaves the table out of sync with the world: turn it off and the table stays behind (switching back on would treat stale entries as live rings); turn it on and every existing ring is unregistered (the next chunk load judges them as new).
->
-> Changing it requires a restart.
+Use `/cir quantumRing` to manage the activation phase saved in each world.
 
 ### Rainbow names
 
@@ -843,7 +824,7 @@ File: `config/create_cir_addition/gift_codes.json`. Generated on first use; rede
 | NeoForge | **Yes** | 21.1+ |
 | Create | **Yes** | 6.0.x, recommended 6.0.10 |
 | Sodium | **Required on clients only** | ≥ 0.8, tested with 0.8.13 |
-| [NeoForge Carpet](https://github.com/CIR-Server/NeoForge-Carpet) | **Required on dedicated servers**, optional on clients | Minimum 1.2.0 stable, recommended 1.3.0-rc1 |
+| [NeoForge Carpet](https://github.com/CIR-Server/NeoForge-Carpet) | **Required on dedicated servers**, optional on clients | Minimum 1.2.0 stable, recommended 1.3.0-rc2 |
 | AE2 | Optional | 19+ (for quantum ring limits and other integrations) |
 | Apotheosis | Optional | Required for rainbow item names |
 | KubeJS | Optional | Required for rainbow item names |
@@ -859,16 +840,13 @@ AE2, Apotheosis and other integrations are optional. Clients can connect without
 
 ## Upgrading and version compatibility
 
-**3.7.0-rc1 accepts only protocol `3.7.0`.** CIR checks the protocol even with network optimization disabled. Update both clients and servers and restart them together. Versions 3.6.1 and earlier cannot connect.
+**3.7.0-rc2 accepts only protocol `3.7.0`.** CIR checks the protocol even with network optimization disabled. Update both clients and servers and restart them together. Versions 3.6.1 and earlier cannot connect.
 
 Back up the world and remove the previous CIR Addition JAR before upgrading. With AE2 and Sable installed, the first world load removes spatial anchor ticking tickets targeting Sable's reserved plots by default. To keep those tickets, set `sableAnchorGuard = false` before starting the world.
 
 ### Quantum ring registry migration
 
-Upgrading from an older version:
-
-- **Existing rings are not registered automatically.** After upgrading, run `/cir quantum scan` once in-game to pull them into the table; otherwise they are judged as new rings
-- If the save already contains more rings than the current limits allow, **run scan before tightening the limits**
+An old `quantumLimiterEnabled = true` setting only identifies worlds that used the previous limiter. Enforcement stays off after upgrading. Administrators receive a migration notice when they join. Run `/cir quantumRing enable`, `/cir setHome <x> <y> <z>` and `/cir quantumRing initialized` in order. Ask players to load existing rings in every dimension before warnings end. To keep limits off and dismiss the notice, run `/cir quantumRing disable`.
 
 ## Changelog
 

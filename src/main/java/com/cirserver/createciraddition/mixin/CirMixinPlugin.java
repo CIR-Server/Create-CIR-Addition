@@ -1,6 +1,7 @@
 package com.cirserver.createciraddition.mixin;
 
 import com.cirserver.createciraddition.compat.CompatibilityPatches;
+import com.cirserver.createciraddition.compat.StockBridgeCraftingSupport;
 import java.util.List;
 import java.util.Set;
 import net.neoforged.fml.loading.LoadingModList;
@@ -60,9 +61,7 @@ public class CirMixinPlugin implements IMixinConfigPlugin {
         }
         if (mixinClassName.endsWith(".MixinStockBridgeCrafting")
                 || mixinClassName.endsWith(".StockBridgeProcessAccess")) {
-            // CraftingTreeNode's multi-pattern loop and CraftingTreeProcess.details are AE2 internals.
-            return CompatibilityPatches.enableStockBridgeCrafting(modVersion("createstockbridge"),
-                    modVersion("create"), modVersion("ae2"));
+            return StockBridgeCraftingSupport.available();
         }
         if (mixinClassName.endsWith(".MixinStockBridgePlan") || mixinClassName.endsWith(".MixinStockBridgeRequests")
                 || mixinClassName.endsWith(".MixinStockBridgeNative") || mixinClassName.endsWith(".MixinStockBridgePanel")
@@ -75,7 +74,7 @@ public class CirMixinPlugin implements IMixinConfigPlugin {
             String version = modVersion("createstockbridge");
             boolean enabled = CompatibilityPatches.enableStockBridge(version,
                 modVersion("create") != null, modVersion("ae2") != null);
-            LOGGER.info("Create CIR Addition: Stock Bridge version = {}, inventory snapshot optimization {}",
+            LOGGER.debug("Create CIR Addition: Stock Bridge version = {}, inventory snapshot optimization {}",
                 version, enabled ? "enabled (server worlds only)" : "skipped (requires Stock Bridge 0.2.0, Create and AE2)");
             return enabled;
         }
@@ -88,7 +87,7 @@ public class CirMixinPlugin implements IMixinConfigPlugin {
         if (mixinClassName.endsWith(".MixinQuantumBridge")) {
             // 注意：mixin 阶段 ModList 还没初始化完，必须用 LoadingModList
             boolean present = modVersion("ae2") != null;
-            LOGGER.info("Create CIR Addition: AE2 present = {}, quantum ring limiter {}",
+            LOGGER.debug("Create CIR Addition: AE2 present = {}, quantum ring limiter {}",
                 present, present ? "enabled" : "skipped");
             return present;
         }
