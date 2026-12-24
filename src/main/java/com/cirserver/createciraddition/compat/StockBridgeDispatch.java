@@ -18,6 +18,9 @@ import net.minecraft.world.item.ItemStack;
 /** Per bridge. The existing KeyCounter remains the only persistent source of quantities. */
 public final class StockBridgeDispatch {
     private static final int QUIET_TICKS = 8;
+    // A bridge polls every 20 ticks. A whole stack can be one burst from a larger job.
+    // Include the boundary tick, even when the poll runs before the next push that tick.
+    private static final int STACK_QUIET_TICKS = 21;
 
     // Request counts are mutable in this Create release. Unknown implementations keep native dispatch.
     private static final class CreateVersion {
@@ -75,9 +78,11 @@ public final class StockBridgeDispatch {
             if (!(entry.getKey() instanceof AEItemKey key) || entry.getLongValue() <= 0) continue;
             var stack = key.getReadOnlyStack();
             Window window = windows.get(key);
+            int perSlot = Math.clamp(stack.getMaxStackSize(), 1, 64);
+            int quiet = perSlot > 1 && entry.getLongValue() % perSlot == 0 ? STACK_QUIET_TICKS : QUIET_TICKS;
             // A loaded queue with no timestamp is already eligible. Never reset its timeout on reload.
             if (window != null && entry.getLongValue() < capacity(stack)
-                    && now >= window.last && now - window.last < QUIET_TICKS
+                    && now >= window.last && now - window.last < quiet
                     && now - window.first < maxWait) continue;
             if (ready == null) ready = new ArrayList<>();
             ready.add(key);
@@ -92,6 +97,11 @@ public final class StockBridgeDispatch {
                 int wanted = (int) Math.min(queue.get(key), Math.min(capacity(stack), stock.getCountOf(stack)));
                 if (wanted <= 0) continue;
                 int packed = send(bridge, stack, wanted);
+                if (StockBridgeParcel.TRACE) {
+                    com.mojang.logging.LogUtils.getLogger().info(
+                        "[CIR] Create to ME bridge={} item={} pending={} requested={} shipped={}",
+                        bridge.getBlockPos(), key, queue.get(key), wanted, packed);
+                }
                 if (packed <= 0) continue;
                 queue.remove(key, packed);
                 reserve(stock, stack, packed);

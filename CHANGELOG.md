@@ -1,5 +1,17 @@
 # Changelog
 
+## 3.7.1 (2026-12-25)
+
+### 中文
+
+- 修复 AE2 从机械动力仓库补货时过早拆包的问题。测试中，同一物流桥每 20 刻收到一组粗钻石的需求，连续 6 组后，蛙港从收到 6 包各 64 个改为收到 1 包 384 个。
+- 仅对同一物流桥上物品和组件相同的整组补货请求延长合并等待。包满或达到配置的等待上限时仍按原逻辑发货。红石请求器的独立脉冲保持分开。网络协议仍为 `3.7.0`。
+
+### English
+
+- Fixed premature package splitting when AE2 requests stock from Create storage. In a regression test, one Stock Bridge received six requests for 64 Raw Diamonds at 20-tick intervals. The Frogport now receives one package of 384 instead of six packages of 64.
+- The longer wait applies only to whole stacks of the same item with matching components on one bridge. Full packages and the configured timeout still trigger dispatch as before. Separate redstone pulses stay independent. The network protocol remains `3.7.0`.
+
 ## 3.7.0
 
 ### 中文

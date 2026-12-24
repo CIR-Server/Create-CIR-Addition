@@ -12,6 +12,9 @@ import appeng.api.stacks.AEItemKey;
 import appeng.api.stacks.KeyCounter;
 import appeng.api.storage.MEStorage;
 import com.simibubi.create.content.logistics.BigItemStack;
+import com.simibubi.create.content.kinetics.chainConveyor.ChainConveyorBlockEntity;
+import com.simibubi.create.content.kinetics.chainConveyor.ChainConveyorPackage;
+import com.simibubi.create.content.logistics.packagePort.frogport.FrogportBlockEntity;
 import com.simibubi.create.content.logistics.funnel.FunnelBlockEntity;
 import com.simibubi.create.content.logistics.funnel.FunnelBlock;
 import com.simibubi.create.content.logistics.funnel.FunnelMovementBehaviour;
@@ -236,12 +239,93 @@ public final class StockBridgeGameTests {
         redstone(test, true, 1600, true);
     }
 
+    // Use the packager's actual output stack. Place it on the final stretch of the chain,
+    // then let Create resolve the address and start the frogport's receiving animation.
+    private static void receive384(GameTestHelper test, Rig rig, ItemStack expected) {
+        var level = test.getLevel();
+        var start = test.absolutePos(BlockPos.ZERO).above(24);
+        var east = new BlockPos(5, 0, 0);
+        var port = new BlockPos(2, -1, 0);
+        var wheel = BuiltInRegistries.BLOCK.get(ResourceLocation.parse("create:chain_conveyor")).defaultBlockState();
+        level.setBlockAndUpdate(start, wheel);
+        level.setBlockAndUpdate(start.offset(east), wheel);
+        level.setBlockAndUpdate(start.offset(port),
+                BuiltInRegistries.BLOCK.get(ResourceLocation.parse("create:package_frogport")).defaultBlockState());
+        try {
+            var source = (ChainConveyorBlockEntity) level.getBlockEntity(start);
+            var chain = new ChainConveyorBlockEntity(source.getType(), start, wheel) {
+                @Override public float getSpeed() { return 16; }
+            };
+            level.setBlockEntity(chain);
+            var end = (ChainConveyorBlockEntity) level.getBlockEntity(start.offset(east));
+            chain.connections.add(east);
+            end.connections.add(east.multiply(-1));
+            chain.prepareStats();
+            end.prepareStats();
+            var frog = (FrogportBlockEntity) level.getBlockEntity(start.offset(port));
+            chain.travelPorts.put(port, new ChainConveyorBlockEntity.ConnectedPort(1, east, "AE"));
+            var parcel = rig.packager.heldBox;
+            test.assertTrue(!parcel.isEmpty() && rig.packager.queuedExitingPackages.isEmpty(), "extra parcel in queue");
+            rig.packager.heldBox = ItemStack.EMPTY;
+            chain.addTravellingPackage(new ChainConveyorPackage(.99f, parcel), east);
+            chain.tick();
+            test.assertTrue(frog.isAnimationInProgress() && !frog.currentlyDepositing
+                    && Rig.contents(frog.animatedPackage, expected) == 384
+                    && chain.getTravellingPackages().get(east).isEmpty() && end.getLoopingPackages().isEmpty(),
+                    "frogport did not receive exactly one intact shipment");
+            System.out.println("STOCK-BRIDGE frogport received 1 parcel with 384 " + expected);
+        } finally {
+            level.removeBlock(start.offset(port), false);
+            level.removeBlock(start, false);
+            level.removeBlock(start.offset(east), false);
+        }
+    }
+
+    private static ItemStack rawDiamond() {
+        var item = BuiltInRegistries.ITEM.get(ResourceLocation.parse("createoreexcavation:raw_diamond"));
+        return new ItemStack(item == Items.AIR ? Items.DIAMOND : item);
+    }
+
+    @GameTest(template = "hopper_counter", timeoutTicks = 180)
+    public static void rawDiamond384FromME(GameTestHelper test) {
+        redstone(test, false, 384);
+    }
+
+    @GameTest(template = "hopper_counter", timeoutTicks = 200)
+    public static void rawDiamond384FromCreate(GameTestHelper test) {
+        var rig = setup(test, 0);
+        var stack = rawDiamond();
+        for (int i = 0; i < 6; i++) rig.barrel.setItem(i, stack.copyWithCount(64));
+        var key = AEItemKey.of(stack);
+        var pattern = VirtualPattern.of(key);
+        var input = new KeyCounter();
+        input.add(AERemoteItemKey.of(stack), 1);
+        // Pick a phase where each 20-tick poll sees the previous burst 10 ticks after arrival.
+        long now = test.getLevel().getGameTime();
+        int phase = Math.abs(rig.bridge.getBlockPos().hashCode()) % 20;
+        int start = 3 + (int) Math.floorMod(phase - 10 - now - 3, 20L);
+        for (int b = 0; b < 6; b++) test.runAtTickTime(start + 20 * b, () -> {
+            for (int i = 0; i < 64; i++)
+                test.assertTrue(rig.bridge.pushPattern(pattern, new KeyCounter[]{input}), "bridge refused pattern");
+        });
+        test.runAtTickTime(184, () -> {
+            var packed = rig.parcels(stack);
+            System.out.println("STOCK-BRIDGE Create -> ME " + stack + " 384=" + packed);
+            test.assertTrue(((KeyCounter) field(rig.bridge, "itemRequests")).get(key) == 0
+                    && rig.barrel.isEmpty() && packed.stream().mapToInt(Integer::intValue).sum() == 384,
+                    "lost or duplicated raw diamonds");
+            test.assertTrue(BASELINE || packed.equals(List.of(384)), "split 384 into " + packed);
+            if (!BASELINE) receive384(test, rig, stack);
+            test.succeed();
+        });
+    }
+
     private static void redstone(GameTestHelper test, boolean partial, int demand) {
         redstone(test, partial, demand, false);
     }
 
     private static void redstone(GameTestHelper test, boolean partial, int demand, boolean limited) {
-        ItemStack item = demand == 1600 ? new ItemStack(Items.COBBLESTONE) : IRON;
+        ItemStack item = demand == 384 ? rawDiamond() : demand == 1600 ? new ItemStack(Items.COBBLESTONE) : IRON;
         var level = test.getLevel();
         var p = test.absolutePos(new BlockPos(1, 3, 1));
         level.setBlockAndUpdate(p.below(2), BuiltInRegistries.BLOCK.get(ResourceLocation.parse("ae2:creative_energy_cell")).defaultBlockState());
@@ -319,7 +403,7 @@ public final class StockBridgeGameTests {
             test.assertTrue(rig.parcels(item).equals(partial ? List.of(23) : List.of()), "delivery without pulse");
             requester.triggerRequest();
             System.out.println("STOCK-BRIDGE redstone partial=" + partial + " demand=" + demand + " limited=" + limited + " second=" + rig.parcels(item));
-            List<Integer> expected = demand == 1600
+            List<Integer> expected = demand == 384 ? List.of(384) : demand == 1600
                     ? partial ? List.of(23, 576, 576, 425) : List.of(576, 576, 448)
                     : partial ? List.of(23, 41) : demand == 640 ? List.of(576, 64) : List.of(64);
             if (limited && (BASELINE || Boolean.getBoolean("stockbridge.beforePullFix"))) {
@@ -332,6 +416,7 @@ public final class StockBridgeGameTests {
                 }
             }
             test.assertTrue(rig.parcels(item).equals(expected), "wrong second pulse");
+            if (demand == 384) receive384(test, rig, item);
             test.assertTrue(capped.available == 0, "capped stock left behind");
             test.assertTrue(rig.pending() == 0, "duplicate pipeline");
             var storage = bridge.getMainNode().getGrid().getStorageService().getInventory();

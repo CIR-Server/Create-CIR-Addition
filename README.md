@@ -13,9 +13,9 @@
 
 Tap to watch introduction video in **English**: https://youtu.be/kJ3f6Zn2YAQ
 
-[Download 3.7.0 / 下载正式版](https://github.com/CIR-Server/Create-CIR-Addition/releases/tag/v3.7.0) · [Changelog / 更新日志](CHANGELOG.md) · [简体中文](#中文) · [English](#english)
+[Download 3.7.1 / 下载正式版](https://github.com/CIR-Server/Create-CIR-Addition/releases/tag/v3.7.1) · [Changelog / 更新日志](CHANGELOG.md) · [简体中文](#中文) · [English](#english)
 
-> **3.7.0** · 使用 Create 6.0.x，双端安装同一版本的 CIR Addition。专用服务端必装 [NeoForge Carpet](https://github.com/CIR-Server/NeoForge-Carpet/releases) 1.2.0 正式版或更高版本，客户端必装 Sodium 0.8 或更高版本。
+> **3.7.1** · 使用 Create 6.0.x，双端安装同一版本的 CIR Addition。专用服务端必装 [NeoForge Carpet](https://github.com/CIR-Server/NeoForge-Carpet/releases) 1.2.0 正式版或更高版本，客户端必装 Sodium 0.8 或更高版本。
 >
 > Use Create 6.0.x and install the same CIR Addition build on both sides. **Dedicated servers require NeoForge Carpet 1.2.0 stable or later. Clients require Sodium 0.8 or later.**
 
@@ -30,7 +30,7 @@ Boss Guard 由 NeoForge Carpet 的 `/carpet apotheosis bossGuard` 接管。旧 C
 
 Create CIR Addition 最初为 CIR 服务器开发，为机械动力整合包提供性能优化、兼容修复、管理工具和可选联动。
 
-> **3.7.0** · 升级前请备份存档，先在副本上测试。客户端和服务端需同步更新至 `3.7.0`，网络协议为 `3.7.0`。请先核对[前置与安装](#前置与安装)。
+> **3.7.1** · 升级前请备份存档，先在副本上测试。建议双端同步升级。网络协议沿用 `3.7.0`。请先核对[前置与安装](#前置与安装)。
 
 专用服务端加载完成后，可在游戏日志中查看 CIR ADDITION 横幅、版本和已启用的配置。升级旧存档时，量子环限制将保持关闭，需重新登记。
 
@@ -244,7 +244,7 @@ Create 6.0.10 下，空闲物流桥自动跳过空输入槽扫描。未挂单且
 
 ME 规划合成时，若机械动力库存不足以满足当前物品的剩余需求，AE2 会先尝试其他合成或处理样板。材料不够时，物流桥仍可补足差额。库存够用或只有物流桥样板时沿用原有顺序。此设置也适用于中间材料，已提交给合成 CPU 的任务保持原计划。
 
-- 使用 **Create 6.0.10** 时，AE2 连续从 Create 仓库请求的相同物品会合并发货。桥接器每 20 刻检查一次，装满一包、连续 8 刻没有新请求或达到等待上限即可发货。普通物品每包最多 9 组。
+- 使用 **Create 6.0.10** 时，AE2 连续从 Create 仓库请求的相同物品会合并发货。桥接器每 20 刻检查一次。整组物品等到连续 21 刻没有新请求再发，零头仍等 8 刻。装满一包或达到等待上限时，在当次轮询直接尝试发货。普通物品每包最多 9 组。
 - 缺货、打包机拥堵时保留未发数量。不同货源、物品组件或包裹容量限制仍可能导致拆包。
 - 保留 Create 红石请求器的“允许发送多次”和“必须一次发送全部”。一次发齐的订单可以包含多个包裹。
 - 红石请求器从 ME 取货时，部分货源在模拟提取时报告整批可用，实际每次只返回一组。CIR 会继续提取，直到当前包裹装满、请求满足或货源无法再供货。测试中，同一订单的 1600 个圆石由 25 个单组包裹变成 3 包（576、576、448）。普通 ME 存储盘在修复前后均为 3 包。不同订单、货源和脉冲仍可分别发货。
@@ -423,7 +423,7 @@ AE2、Apotheosis 等均为可选联动。客户端未安装 NeoForge Carpet 也�
 
 ## 升级与版本兼容
 
-**3.7.0 仅接受 `3.7.0` 网络协议。** 即使关闭网络优化也会检查版本。请同步更新客户端和服务端并重启，3.6.1 及更早版本无法连接。
+**3.7.1 沿用 `3.7.0` 网络协议。** 即使关闭网络优化也会检查版本。请同步更新客户端和服务端并重启，3.6.1 及更早版本无法连接。
 
 升级前请备份世界，移除旧版 CIR Addition JAR。首次加载世界时，若同时安装了 AE2 和 Sable，默认会清理指向 Sable 预留区块的空间锚运算票。若需保留这些票，请在首次启动前关闭 `sableAnchorGuard`。
 
@@ -461,7 +461,7 @@ README 按功能组织，逐版本的改动集中在 [CHANGELOG.md](CHANGELOG.md
 
 Originally built for the CIR server, Create CIR Addition provides performance improvements, compatibility fixes, administration tools and optional integrations for Create modpacks.
 
-> **3.7.0** · Back up your world and test on a copy before upgrading. Update both clients and servers to `3.7.0` for protocol `3.7.0`. Check the [installation requirements](#requirements-and-installation) first.
+> **3.7.1** · Back up your world and test on a copy before upgrading. We recommend updating both clients and servers. The network protocol remains `3.7.0`. Check the [installation requirements](#requirements-and-installation) first.
 
 After startup, the dedicated server writes the CIR ADDITION banner, version and enabled settings to the game log. Quantum ring limits stay off on upgraded worlds until you register existing rings and complete the warning period.
 
@@ -675,7 +675,7 @@ Use `/cir stockBridgePreferCrafting` to check crafting preference. It defaults t
 
 When Create stock falls short of the remaining demand for an item, AE2 tries other crafting or processing patterns first. The bridge can still supply a shortfall if ingredients run out. Existing priorities apply when Create has enough stock or the bridge is the only option. This also covers intermediate ingredients. Jobs already submitted to a crafting CPU keep their original plans.
 
-- On **Create 6.0.10**, CIR groups consecutive AE2 requests for identical items from Create storage. Each bridge checks its queue every 20 ticks. A full package, eight quiet ticks or the configured timeout makes the batch eligible. A single package can carry up to nine ordinary stacks.
+- On **Create 6.0.10**, CIR groups consecutive AE2 requests for identical items from Create storage. Each bridge checks its queue every 20 ticks. Whole stacks wait for 21 quiet ticks so that successive bursts a poll apart can share a package. Partial stacks wait for eight quiet ticks. A full package or the configured timeout takes precedence. A single package can carry up to nine ordinary stacks.
 - Shortages and congestion leave unsent quantities in the bridge queue. Separate sources, item components and package limits can still split a shipment.
 - Create redstone requesters keep both native modes. An order that requires all items can still span multiple packages in one pulse.
 - Some ME sources report bulk availability during simulation but return only one stack per extraction. The bridge keeps filling the current package until it is full, the order is complete or the source stops supplying items. In the regression test, one order for 1,600 cobblestone went from 25 single-stack packages to three (576, 576 and 448). Standard ME disks produced three packages in both builds. Separate orders, sources and pulses can still ship separately.
@@ -854,7 +854,7 @@ AE2, Apotheosis and other integrations are optional. Clients can connect without
 
 ## Upgrading and version compatibility
 
-**3.7.0 accepts only protocol `3.7.0`.** CIR checks the protocol even with network optimization disabled. Update both clients and servers and restart them together. Versions 3.6.1 and earlier cannot connect.
+**3.7.1 still uses protocol `3.7.0`.** CIR checks the protocol even with network optimization disabled. Update both clients and servers and restart them together. Versions 3.6.1 and earlier cannot connect.
 
 Back up the world and remove the previous CIR Addition JAR before upgrading. With AE2 and Sable installed, the first world load removes spatial anchor ticking tickets targeting Sable's reserved plots by default. To keep those tickets, set `sableAnchorGuard = false` before starting the world.
 

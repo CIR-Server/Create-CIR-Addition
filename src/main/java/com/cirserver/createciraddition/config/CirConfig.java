@@ -67,7 +67,7 @@ public class CirConfig {
       "Server worlds only. Keeps the 20-tick poll and subtracts only the requested quantity on reservations."
    ).define("stockBridgeOptimization", true);
    public static final IntValue STOCK_BRIDGE_BATCH_MAX_WAIT = BUILDER.comment(
-      "AE2 requests from Create: coalesce identical items until full or quiet for 8 ticks.",
+      "AE2 requests from Create: send when full or quiet for 21 ticks (whole stacks) or 8 ticks (partial stacks).",
       "Maximum age in ticks before the next 20-tick poll must try sending. 0 restores native dispatch.",
       "Requires stockBridgeOptimization, Create 6.0.10 and Stock Bridge 0.2.0."
    ).defineInRange("stockBridgeBatchMaxWaitTicks", 200, 0, 1200);
