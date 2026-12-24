@@ -48,6 +48,7 @@ public class CreateCIRAddition {
       VERSION = modContainer.getModInfo().getVersion().toString();
       modContainer.registerConfig(Type.COMMON, CirConfig.SPEC, "create_cir_addition.toml");
       modEventBus.addListener(this::setup);
+      NeoForge.EVENT_BUS.addListener(ServerCreateStatus::onLogin);
       modEventBus.addListener(this::registerPayloads);
       com.cirserver.createciraddition.i18n.CirLanguage.register(modEventBus);
       //Menutype

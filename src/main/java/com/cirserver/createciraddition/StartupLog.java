@@ -2,8 +2,6 @@ package com.cirserver.createciraddition;
 
 import static com.cirserver.createciraddition.CreateCIRAddition.LOGGER;
 
-import com.cirserver.createciraddition.compat.CompatibilityPatches;
-import com.cirserver.createciraddition.compat.StockBridgeCraftingSupport;
 import com.cirserver.createciraddition.config.CirConfig;
 import com.cirserver.createciraddition.config.ModuleManager;
 import com.cirserver.createciraddition.quantum.QuantumLimiterSwitch;
@@ -55,37 +53,21 @@ final class StartupLog {
             add(enabled, CirConfig.TERRAIN_BACKPRESSURE, CirConfig.TERRAIN_BACKPRESSURE.get());
             add(enabled, CirConfig.FAST_FLIGHT_TRACKING, CirConfig.FAST_FLIGHT_TRACKING.get());
         }
-        String create = version("create");
-        boolean createEnabled = create != null && ModuleManager.isEnabled("create");
-        add(enabled, CirConfig.CREATE_ENABLED, createEnabled);
-        if (create != null) {
-            add(enabled, CirConfig.REDSTONE_LINK_OPTIMIZATION, CirConfig.isRedstoneLinkOptimizationEnabled());
-        }
-        boolean supportsMachines = "6.0.10".equals(create);
-        if (supportsMachines) {
-            add(enabled, CirConfig.EXTREME_OPTIMIZER, CirConfig.extremeEnabled());
-            add(enabled, CirConfig.RAILWAY_OPTIMIZATIONS, createEnabled && CirConfig.RAILWAY_OPTIMIZATIONS.get());
-        }
-        String ae2 = version("ae2");
-        if (ae2 != null) {
+        var create = ServerCreateStatus.current();
+        add(enabled, CirConfig.CREATE_ENABLED, create.enabled());
+        add(enabled, CirConfig.REDSTONE_LINK_OPTIMIZATION, create.links());
+        add(enabled, CirConfig.EXTREME_OPTIMIZER, create.sleep());
+        add(enabled, CirConfig.RAILWAY_OPTIMIZATIONS, create.rail());
+        if (mods.isLoaded("ae2")) {
             if (QuantumLimiterSwitch.enabled()) enabled.add("quantumLimiterEnabled");
             if (QuantumLimiterSwitch.registering()) enabled.add("quantumRingRegistration");
             add(enabled, CirConfig.REDSTONE_P2P_SAMPLE_ON_PLACEMENT, CirConfig.REDSTONE_P2P_SAMPLE_ON_PLACEMENT.get());
             add(enabled, CirConfig.SABLE_ANCHOR_GUARD, mods.isLoaded("sable") && CirConfig.SABLE_ANCHOR_GUARD.get());
-            String bridge = version("createstockbridge");
-            boolean supported = CompatibilityPatches.enableStockBridge(bridge, create != null, true);
-            boolean optimize = createEnabled && CirConfig.STOCK_BRIDGE_OPTIMIZATION.get();
-            boolean crafting = optimize && CirConfig.STOCK_BRIDGE_PREFER_CRAFTING.get()
-                    && StockBridgeCraftingSupport.available();
-            add(enabled, CirConfig.STOCK_BRIDGE_OPTIMIZATION, optimize && (supported || crafting));
-            add(enabled, CirConfig.STOCK_BRIDGE_PREFER_CRAFTING, crafting);
-            add(enabled, CirConfig.STOCK_BRIDGE_PREFER_NEARBY, supported && supportsMachines && CirConfig.STOCK_BRIDGE_PREFER_NEARBY.get());
+            add(enabled, CirConfig.STOCK_BRIDGE_OPTIMIZATION, create.bridge() || create.crafting());
+            add(enabled, CirConfig.STOCK_BRIDGE_PREFER_CRAFTING, create.crafting());
+            add(enabled, CirConfig.STOCK_BRIDGE_PREFER_NEARBY, create.nearby());
         }
         return enabled;
-    }
-
-    private static String version(String id) {
-        return ModList.get().getModContainerById(id).map(mod -> mod.getModInfo().getVersion().toString()).orElse(null);
     }
 
     private static void add(List<String> enabled, BooleanValue setting, boolean active) {

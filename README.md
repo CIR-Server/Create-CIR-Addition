@@ -13,7 +13,11 @@
 
 Tap to watch introduction video in **English**: https://youtu.be/kJ3f6Zn2YAQ
 
-[简体中文](#中文) | [English](#english)
+[Download 3.7.0 / 下载正式版](https://github.com/CIR-Server/Create-CIR-Addition/releases/tag/v3.7.0) · [Changelog / 更新日志](CHANGELOG.md) · [简体中文](#中文) · [English](#english)
+
+> **3.7.0** · 使用 Create 6.0.x，双端安装同一版本的 CIR Addition。专用服务端必装 [NeoForge Carpet](https://github.com/CIR-Server/NeoForge-Carpet/releases) 1.2.0 正式版或更高版本，客户端必装 Sodium 0.8 或更高版本。
+>
+> Use Create 6.0.x and install the same CIR Addition build on both sides. **Dedicated servers require NeoForge Carpet 1.2.0 stable or later. Clients require Sodium 0.8 or later.**
 
 支持简体中文、繁体中文与英文 / Available in Simplified Chinese, Traditional Chinese and English.
 
@@ -26,7 +30,7 @@ Boss Guard 由 NeoForge Carpet 的 `/carpet apotheosis bossGuard` 接管。旧 C
 
 Create CIR Addition 最初为 CIR 服务器开发，为机械动力整合包提供性能优化、兼容修复、管理工具和可选联动。
 
-> **3.7.0-rc2 候选版** · 升级前请备份存档，先在副本上测试。客户端和服务端需同步更新至 `3.7.0-rc2`，网络协议为 `3.7.0`。请先核对[前置与安装](#前置与安装)。
+> **3.7.0** · 升级前请备份存档，先在副本上测试。客户端和服务端需同步更新至 `3.7.0`，网络协议为 `3.7.0`。请先核对[前置与安装](#前置与安装)。
 
 专用服务端加载完成后，可在游戏日志中查看 CIR ADDITION 横幅、版本和已启用的配置。升级旧存档时，量子环限制将保持关闭，需重新登记。
 
@@ -38,19 +42,23 @@ Create CIR Addition 最初为 CIR 服务器开发，为机械动力整合包提�
 
 以下优化针对 Create 6.0.10。联机时两端都需要安装相同的 CIR 构建，Sodium 只装在客户端。专用服务器仍需要 NeoForge Carpet，客户端可不安装 Carpet。
 
+> **警告：无转速机器休眠是实验性功能，稳定性尚未得到保证。启用前务必备份存档。**
+>
+> 登录时，2 级及以上管理员和单人存档房主会收到服务端机械动力优化摘要。每行最多两项，名称后显示 `true` 或 `false`。休眠未启动时标黄，已启动时标绿。仅在休眠已启动时显示品红色备份警告。
+
 在服务端或单人存档的 `config/create_cir_addition.toml` 顶层设置 `extremeOptimizer = true` 后重启。默认关闭，没有运行时指令。离合器受红石充能切断传动时，CIR 会核对原有传动网络。连续停稳 1200 刻且没有物品进出，才暂停下游方块实体的更新。客户端收到休眠通知后跟随暂停。方块实体与库存原地保留，离合器和动力源继续工作。
 
 - 支持单一水车、大型水车或创造马达驱动的固定传动件、空水平传送带与磨石。跨区块、贴边、额外动力源、轴承、起重机、活动结构、物理结构和未知传动件都沿用原逻辑。网络最多 256 个节点，所在区块最多 512 个方块实体。
 - 玩家进入本区块、方块增删、添加动力源、离合器复位或动力连接变化会唤醒。实际物品进出会重新计时。快速重复信号跳过网络快照。区块重载或机器改建后需要再次观察到有效的断开过程。
-- 客户端开关相互独立，默认全部关闭，保存在 `config/create_cir_render.properties`。用 `false` 关闭。切换时刷新 Sodium，跨区块移动只调整受影响的 Flywheel 模型。
+- 客户端默认开启 `liteCobble` 和 `liteBoiler`，`hideIdle` 仍默认关闭。各项独立保存在 `config/create_cir_render.properties`，升级时保留已有的设置。切换时刷新 Sodium，跨区块移动只调整受影响的 Flywheel 模型。
 
 | 客户端指令 | 效果 |
 |---|---|
 | `/cir hideIdle true` | 只隐藏距离超过 3 个区块、已被服务器确认休眠的机器活动部件。开启后每次进入世界有提示。关闭时，帧率连续低于 60 FPS 超过 5 秒，每次连接提示一次。 |
-| `/cir liteCobble true` | 轴承上至少 16 个动力钻头时，钻头自转每客户端刻最多更新一次，Flywheel 接管的钻头跳过重复绘制回调。每座机器的旋转范围内每刻保留一批石头或圆石破碎粒子。 |
-| `/cir liteBoiler true` | 固定蒸汽引擎在视野外可跳过连杆动画，开启光影时保留视野外更新。连杆每客户端刻最多更新一次，保留约四分之一的引擎喷汽与流体储罐下燃烧室粒子。 |
+| `/cir liteCobble true` | 轴承上至少 16 个动力钻头时，钻头自转每客户端刻最多更新一次，Flywheel 接管的钻头跳过重复绘制回调。每座机器的旋转范围内每刻保留一批石头或圆石破碎粒子。固定钻头和这类轴承上的钻头会合并附近重复的石质敲击声，以及能与敲击匹配的石头、圆石破碎声。 |
+| `/cir liteBoiler true` | 固定蒸汽引擎在视野外可跳过连杆动画，开启光影时保留视野外更新。连杆每客户端刻最多更新一次，保留约四分之一的引擎喷汽与流体储罐下燃烧室粒子。相邻引擎的排气声分两层合并，保留各自的音量分类。 |
 
-后两项也适用于正在工作的机器，可能降低动画流畅度。它们仅调整客户端特效，保留声音、机器转速、流体、产量和碰撞。
+后两项只影响客户端，动画可能略显不连贯。每个客户端刻内，附近的同类声音合并后从最近的实际声源播放。钻头敲击声与方块破碎声分别保留原音量。锅炉排气声根据声源数量最多放大到原音量的 3 倍，音量达到 1 时停止放大。使用 `/cir liteCobble false` 或 `/cir liteBoiler false` 可单独恢复原有画面和声音。机器转速、流体、产量和碰撞保持不变。
 
 ### 机械运行与库存同步
 
@@ -153,6 +161,7 @@ java.lang.IllegalArgumentException: Empty stacks are not allowed
 
 - 全服播报 **20 / 10 / 5 / 3 / 2 / 1** 秒倒计时
 - 倒计时结束后**清空所有掉落物**
+- 倒计时期间关服或退出单人存档会取消本次清扫
 
 **通过本方法清空的掉落物无法收入垃圾桶**
 
@@ -269,8 +278,8 @@ ME 规划合成时，若机械动力库存不足以满足当前物品的剩余�
 | `/cir stockBridgePreferNearby [true\|false]` | 4 | 查看或切换物流桥就近补货，默认关闭 |
 | `/cir stockBridgePreferCrafting [true\|false]` | 2 | 查看或切换机械动力库存不足时优先合成，默认开启 |
 | `/cir hideIdle <true\|false>` | 客户端 | 隐藏远处休眠机器的活动部件 |
-| `/cir liteCobble <true\|false>` | 客户端 | 简化大型刷石机的钻头动画和粒子 |
-| `/cir liteBoiler <true\|false>` | 客户端 | 简化锅炉引擎动画和粒子 |
+| `/cir liteCobble <true\|false>` | 客户端 | 精简刷石机动画和粒子，合并钻头音效，默认开启 |
+| `/cir liteBoiler <true\|false>` | 客户端 | 精简锅炉动画和粒子，合并排气音效，默认开启 |
 
 机器运转时执行 `/profile create 200`。在 20 TPS 下，约 10 秒后聊天栏会列出每组总耗时最高的 5 项。优先看每刻毫秒数，偶发卡顿看单次峰值。`/profile create chunkloads minecraft:overworld` 会立即列出主世界的强加载来源与重叠区块。
 
@@ -383,7 +392,7 @@ stockBridgePreferCrafting = true
 stockBridgeBatchMaxWaitTicks = 200
 ```
 
-`create` 和 `stockBridgeOptimization` 需同时启用。`stockBridgeBatchMaxWaitTicks` 只控制 AE 向 Create 仓库请求物品时的合并等待。设为 **0** 可恢复该方向的原版发货逻辑，保留库存缓存、按量预扣和反向取货的包裹补取。设为 **1–1200** 时，达到等待上限后将在下一次 20 刻轮询时尝试发货。缺货或打包机拥堵仍会延迟发货。
+`create` 和 `stockBridgeOptimization` 需同时启用。关闭任一项后，物流桥恢复正常库存轮询。`stockBridgeBatchMaxWaitTicks` 只控制 AE 向 Create 仓库请求物品时的合并等待。设为 **0** 可恢复该方向的原版发货逻辑，保留库存缓存、按量预扣和反向取货的包裹补取。设为 **1–1200** 时，达到等待上限后将在下一次 20 刻轮询时尝试发货。缺货或打包机拥堵仍会延迟发货。
 
 ### 兑换码数据
 
@@ -398,7 +407,7 @@ stockBridgeBatchMaxWaitTicks = 200
 | NeoForge | **必需** | 21.1+ |
 | Create | **必需** | 6.0.x，推荐 6.0.10 |
 | Sodium | **仅客户端必需** | ≥ 0.8，验证版本为 0.8.13 |
-| [NeoForge Carpet](https://github.com/CIR-Server/NeoForge-Carpet) | **专用服务端必需**，客户端可选 | 最低 1.2.0 正式版，推荐 1.3.0-rc2 |
+| [NeoForge Carpet](https://github.com/CIR-Server/NeoForge-Carpet) | **专用服务端必需**，客户端可选 | 最低 1.2.0 正式版，推荐 1.3.0 |
 | AE2 | 可选 | 19+（用于量子环限制等联动） |
 | Apotheosis | 可选 | 彩虹名称联动所需 |
 | KubeJS | 可选 | 彩虹名称联动所需 |
@@ -414,7 +423,7 @@ AE2、Apotheosis 等均为可选联动。客户端未安装 NeoForge Carpet 也�
 
 ## 升级与版本兼容
 
-**3.7.0-rc2 仅接受 `3.7.0` 网络协议。** 即使关闭网络优化也会检查版本。请同步更新客户端和服务端并重启，3.6.1 及更早版本无法连接。
+**3.7.0 仅接受 `3.7.0` 网络协议。** 即使关闭网络优化也会检查版本。请同步更新客户端和服务端并重启，3.6.1 及更早版本无法连接。
 
 升级前请备份世界，移除旧版 CIR Addition JAR。首次加载世界时，若同时安装了 AE2 和 Sable，默认会清理指向 Sable 预留区块的空间锚运算票。若需保留这些票，请在首次启动前关闭 `sableAnchorGuard`。
 
@@ -452,7 +461,7 @@ README 按功能组织，逐版本的改动集中在 [CHANGELOG.md](CHANGELOG.md
 
 Originally built for the CIR server, Create CIR Addition provides performance improvements, compatibility fixes, administration tools and optional integrations for Create modpacks.
 
-> **3.7.0-rc2** · Back up your world and test on a copy before upgrading. Update both clients and servers to `3.7.0-rc2` for protocol `3.7.0`. Check the [installation requirements](#requirements-and-installation) first.
+> **3.7.0** · Back up your world and test on a copy before upgrading. Update both clients and servers to `3.7.0` for protocol `3.7.0`. Check the [installation requirements](#requirements-and-installation) first.
 
 After startup, the dedicated server writes the CIR ADDITION banner, version and enabled settings to the game log. Quantum ring limits stay off on upgraded worlds until you register existing rings and complete the warning period.
 
@@ -464,19 +473,23 @@ After startup, the dedicated server writes the CIR ADDITION banner, version and 
 
 These options target Create 6.0.10. Use matching CIR builds on both sides. Sodium is required only on the client. NeoForge Carpet is required on dedicated servers and optional on clients.
 
+> **Warning: Machine sleep is experimental and may be unstable. Back up your world before enabling it.**
+>
+> Operators with permission level 2 or higher and single-player world owners receive a summary of server-side Create optimizations on login. Each row lists up to two settings with a `true` or `false` value. Machine sleep appears in yellow when disabled and green when enabled. The magenta backup warning appears only when machine sleep is enabled.
+
 Set `extremeOptimizer = true` at the top of `config/create_cir_addition.toml` on the server or in single player and restart. This setting defaults to off and has no command. CIR records the powered network when a redstone signal cuts the clutch. After 1200 consecutive stopped ticks without item transfers, it suspends downstream block entity updates and signals watching clients. The original block entities and inventories remain in place. The drive and clutch keep ticking.
 
 - Supported machines use a single water wheel, large water wheel or creative motor with fixed transmission parts, empty horizontal belts or millstones. Machines at chunk edges, extra sources, bearings, gantries, moving structures, physics plots and unrecognized components keep normal updates. Limits are 256 network members and 512 block entities per chunk.
 - A player entering the chunk, block placement or removal, another source, clutch release or a kinetic change wakes the machine. Actual transfers restart the timer. Rapid pulses skip repeated snapshots. After a reload or rebuild, a fresh clutch cut is needed.
-- Client switches default to off and persist independently in `config/create_cir_render.properties`. Use `false` to disable. Changes reload Sodium. Moving between chunks only updates the affected Flywheel instances.
+- Client options persist independently in `config/create_cir_render.properties`. Both `liteCobble` and `liteBoiler` default to on. Existing settings take precedence. The `hideIdle` option still defaults to off. Changes reload Sodium. Moving between chunks only updates the affected Flywheel instances.
 
 | Client command | Effect |
 |---|---|
 | `/cir hideIdle true` | Hide moving parts of confirmed sleeping machines beyond three chunks. Shows a notice on join. When off, more than five continuous seconds below 60 FPS trigger one hint per connection. |
-| `/cir liteCobble true` | For bearings with at least 16 drills, skip redundant Flywheel callbacks, update drill head rotation at most once per client tick and retain one stone or cobblestone particle burst per rotor per tick. |
-| `/cir liteBoiler true` | Skip off-screen linkage animation on stationary engines when shaders are off. Update linkages once per client tick and keep about one quarter of steam jets and burner particles below tanks. |
+| `/cir liteCobble true` | For bearings with at least 16 drills, skip redundant Flywheel callbacks, update drill head rotation at most once per client tick and retain one stone or cobblestone particle burst per rotor per tick. Group nearby stone hits from fixed drills and these rotors, along with matching stone and cobblestone breaks. |
+| `/cir liteBoiler true` | Skip off-screen linkage animation on stationary engines when shaders are off. Update linkages once per client tick and keep about one quarter of steam jets and burner particles below tanks. Group nearby exhaust sounds separately for each of the two sound layers. |
 
-The last two options work on running machines. Animation can look less smooth. Sounds, speed, fluids, production and collision behavior are unchanged.
+The last two options only affect the client. Animation can look less smooth. Each client tick, nearby matching sounds play from the closest actual source. Drill hits and block breaks each keep their original volume. Boiler exhaust scales with the number of sources up to 3× its original volume. The boost stops at volume 1. Use `/cir liteCobble false` or `/cir liteBoiler false` to restore the original visuals and audio independently. Speed, fluids, production and collision behavior stay unchanged.
 
 ### Machinery ticks and storage synchronization
 
@@ -579,6 +592,7 @@ The final recourse when the regular cleanup command can no longer relieve server
 
 - Broadcasts a countdown at **20 / 10 / 5 / 3 / 2 / 1** seconds
 - When it reaches zero, **every dropped item is cleared**
+- Stopping the server or leaving a single-player world cancels a pending countdown
 
 **Dropped items cleared this way cannot be retrieved from the trash bin.**
 
@@ -695,8 +709,8 @@ Use `/cir` for administration and `/profile create` for Create diagnostics.
 | `/cir stockBridgePreferNearby [true\|false]` | 4 | Query or change local stock preference for Stock Bridge. Off by default |
 | `/cir stockBridgePreferCrafting [true\|false]` | 2 | Prefer crafting when Create stock is insufficient. On by default |
 | `/cir hideIdle <true\|false>` | Client | Hide the moving parts of distant sleeping machines |
-| `/cir liteCobble <true\|false>` | Client | Reduce animation and particles for large drill arrays |
-| `/cir liteBoiler <true\|false>` | Client | Reduce boiler engine animation and particles |
+| `/cir liteCobble <true\|false>` | Client | Reduce drill visuals and group drill sounds (on by default) |
+| `/cir liteBoiler <true\|false>` | Client | Reduce boiler visuals and group exhaust sounds (on by default) |
 
 Run `/profile create 200` while the machines are active. At 20 TPS the top five sites by total time in each group appear in chat after about 10 seconds. Check milliseconds per tick for sustained load and peak time for spikes. `/profile create chunkloads minecraft:overworld` immediately lists forced chunks and overlaps in the Overworld.
 
@@ -809,7 +823,7 @@ stockBridgePreferCrafting = true
 stockBridgeBatchMaxWaitTicks = 200
 ```
 
-Enable both `create` and `stockBridgeOptimization`. The `stockBridgeBatchMaxWaitTicks` setting only affects AE requests from Create storage. Set it to **0** for native dispatch in that direction. Stock caching, partial reservation accounting and package filling from ME storage remain active. Values **1–1200** set the age at which the next 20-tick poll tries to dispatch a partial load. A busy packager or missing stock can delay fulfillment further.
+Enable both `create` and `stockBridgeOptimization`. Disabling either option restores normal inventory polling. The `stockBridgeBatchMaxWaitTicks` setting only affects AE requests from Create storage. Set it to **0** for native dispatch in that direction. Stock caching, partial reservation accounting and package filling from ME storage remain active. Values **1–1200** set the age at which the next 20-tick poll tries to dispatch a partial load. A busy packager or missing stock can delay fulfillment further.
 
 ### Gift code data
 
@@ -824,7 +838,7 @@ File: `config/create_cir_addition/gift_codes.json`. Generated on first use; rede
 | NeoForge | **Yes** | 21.1+ |
 | Create | **Yes** | 6.0.x, recommended 6.0.10 |
 | Sodium | **Required on clients only** | ≥ 0.8, tested with 0.8.13 |
-| [NeoForge Carpet](https://github.com/CIR-Server/NeoForge-Carpet) | **Required on dedicated servers**, optional on clients | Minimum 1.2.0 stable, recommended 1.3.0-rc2 |
+| [NeoForge Carpet](https://github.com/CIR-Server/NeoForge-Carpet) | **Required on dedicated servers**, optional on clients | Minimum 1.2.0 stable, recommended 1.3.0 |
 | AE2 | Optional | 19+ (for quantum ring limits and other integrations) |
 | Apotheosis | Optional | Required for rainbow item names |
 | KubeJS | Optional | Required for rainbow item names |
@@ -840,7 +854,7 @@ AE2, Apotheosis and other integrations are optional. Clients can connect without
 
 ## Upgrading and version compatibility
 
-**3.7.0-rc2 accepts only protocol `3.7.0`.** CIR checks the protocol even with network optimization disabled. Update both clients and servers and restart them together. Versions 3.6.1 and earlier cannot connect.
+**3.7.0 accepts only protocol `3.7.0`.** CIR checks the protocol even with network optimization disabled. Update both clients and servers and restart them together. Versions 3.6.1 and earlier cannot connect.
 
 Back up the world and remove the previous CIR Addition JAR before upgrading. With AE2 and Sable installed, the first world load removes spatial anchor ticking tickets targeting Sable's reserved plots by default. To keep those tickets, set `sableAnchorGuard = false` before starting the world.
 

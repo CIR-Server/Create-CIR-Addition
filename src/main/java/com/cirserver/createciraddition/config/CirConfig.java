@@ -38,6 +38,9 @@ public class CirConfig {
    ).defineInRange("authBackoffMs", 500, 100, 2000);
    public static final BooleanValue CREATE_ENABLED = BUILDER.comment("Enable Create mod optimization module").define("create", true);
    public static final BooleanValue EXTREME_OPTIMIZER = BUILDER.comment(
+      "警告：无转速机器休眠为实验性功能，开启后可能出现未经验证的情况。请谨慎使用，启用前务必备份存档。",
+      "WARNING: Machine sleep is experimental and may cause unexpected behavior. Use with caution and back up your world before enabling it.",
+      "充能离合器切断动力后，符合条件的独立固定机器连续停转 1200 刻才会休眠。仅可通过配置文件更改，重启游戏或服务器后生效。",
       "Opt in to sleeping isolated fixed Create machines after 1200 uninterrupted ticks behind a powered clutch.",
       "Server authoritative. Requires matching CIR clients. File only, fully restart the game/server after editing."
    ).gameRestart().define("extremeOptimizer", false);

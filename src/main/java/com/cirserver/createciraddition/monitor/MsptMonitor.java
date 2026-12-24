@@ -8,6 +8,7 @@ import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.neoforge.event.server.ServerStoppedEvent;
 import net.neoforged.neoforge.event.tick.ServerTickEvent;
 
 /**
@@ -43,6 +44,11 @@ public class MsptMonitor {
 
     /** 第一次采样时读到的档位，复检判定用 */
     private static int firstLevel = 0;
+
+    @SubscribeEvent
+    public static void onServerStopped(ServerStoppedEvent event) {
+        reset();
+    }
 
     @SubscribeEvent
     public static void onServerTick(ServerTickEvent.Post event) {

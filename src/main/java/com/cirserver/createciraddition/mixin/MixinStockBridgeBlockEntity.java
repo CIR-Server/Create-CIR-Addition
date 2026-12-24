@@ -36,7 +36,9 @@ public abstract class MixinStockBridgeBlockEntity implements StockBridgeSnapshot
     @Inject(method = "tick", require = 1, at = @At(value = "INVOKE",
             target = "Lcom/tom/stockbridge/block/entity/BridgeBehaviour;getItems()Lcom/simibubi/create/content/logistics/packager/InventorySummary;"))
     private void cir$beginPoll(CallbackInfo ci) {
-        cir$polling = true;
+        // Gate both summary reuse and the idle poll cancellation before entering getItems().
+        cir$polling = cir$stockBridgeOptimizationEnabled();
+        if (!cir$polling) cir$idle.wake();
     }
 
     @Override

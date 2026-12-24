@@ -3,6 +3,7 @@ package com.cirserver.createciraddition.mixin.sleep;
 import com.cirserver.createciraddition.client.MachineEffects;
 import com.simibubi.create.api.behaviour.movement.MovementBehaviour;
 import com.simibubi.create.content.contraptions.bearing.BearingContraption;
+import com.simibubi.create.content.kinetics.base.BlockBreakingMovementBehaviour;
 import com.simibubi.create.content.kinetics.drill.DrillBlock;
 import com.simibubi.create.content.kinetics.drill.DrillMovementBehaviour;
 import java.util.ArrayList;
@@ -14,6 +15,7 @@ import org.spongepowered.asm.mixin.Unique;
 @Mixin(value = BearingContraption.class, remap = false)
 abstract class DrillBankMixin implements MachineEffects.DrillBank {
     @Unique private volatile byte cir$drum;
+    @Unique private boolean cir$mixedBreakers;
     @Unique private List<?> cir$source;
     @Unique private List<?> cir$remaining;
     @Unique private int cir$size;
@@ -26,12 +28,20 @@ abstract class DrillBankMixin implements MachineEffects.DrillBank {
             if (actors.isEmpty()) return false;
             int drills = 0;
             if (actors.size() >= 16) {
-                for (var actor : actors)
-                    if (actor.getLeft().state().getBlock() instanceof DrillBlock && ++drills >= 16) break;
+                for (var actor : actors) {
+                    var state = actor.getLeft().state();
+                    if (state.getBlock() instanceof DrillBlock) drills++;
+                    else if (MovementBehaviour.REGISTRY.get(state) instanceof BlockBreakingMovementBehaviour)
+                        cir$mixedBreakers = true;
+                }
             }
             cir$drum = (byte)(drills >= 16 ? 1 : -1);
         }
         return cir$drum > 0;
+    }
+
+    @Override public boolean cir$onlyDrillBreakers() {
+        return cir$drillBank() && !cir$mixedBreakers;
     }
 
     @Override public List<?> cir$fallback(List<?> source, Level level) {

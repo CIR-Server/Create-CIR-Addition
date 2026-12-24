@@ -1,5 +1,45 @@
 # Changelog
 
+## 3.7.0
+
+### 中文
+
+**Minecraft 1.21.1 · Create 6.0.x · 客户端需要 Sodium 0.8+ · 专用服务端需要 NeoForge Carpet 1.2.0 正式版或更高版本**
+
+- 客户端与服务端请同步升级，网络协议为 `3.7.0`。从 3.6.x 升级时，AE2 量子环限制默认关闭。需要限制时请先备份，按下方 RC2 说明重新登记旧环。
+- 刷石机和锅炉的客户端优化默认开启，保留已有设置。相邻钻头同刻的重复敲击声、破碎声分别合并，各自保持原音量，避免包壳后敲击声过重。锅炉排气声仍按数量适度放大。
+- 修复缩短客户端视距后可能残留的休眠机器记录。只有方块实体全部成功暂停，客户端才会隐藏该组活动部件。实验性休眠仍默认关闭。
+- 修复关闭 `create` 或 `stockBridgeOptimization` 后物流桥仍可能跳过库存轮询的问题。改进整组取货、合成优先、锁链包裹选路、列车调度和高速飞行时的区块处理。
+- 关服时取消尚未执行的 `/cir forceCleanup` 倒计时，并重置 MSPT 复检状态，避免影响下一个存档。管理员和单人存档房主登录时可按行查看服务端优化开关。
+
+### English
+
+**Minecraft 1.21.1 · Create 6.0.x · Sodium 0.8+ on clients · NeoForge Carpet 1.2.0 stable or later on dedicated servers**
+
+- Upgrade clients and servers together for protocol `3.7.0`. When upgrading from 3.6.x, AE2 quantum ring limits start disabled. To enable them, back up the world and register existing rings as described in the RC2 notes below.
+- Cobblestone generator and boiler optimizations default to on and respect saved preferences. Nearby drills still group duplicate hits and breaks separately within each tick. Both keep their original volume to preserve the sound balance behind casings. Boiler exhaust still scales with the number of engines.
+- Fixed stale sleeping machines after reducing client render distance. The client hides moving parts only after all members of the group have paused. Experimental machine sleep remains off by default.
+- Fixed Stock Bridge skipping inventory polls after disabling `create` or `stockBridgeOptimization`. Improved package filling, crafting preference, chain conveyor routing, train scheduling and chunk handling during fast flight.
+- Stopping the server cancels pending `/cir forceCleanup` countdowns and resets MSPT checks so they cannot carry over to another world. Operators and single-player owners see server optimization settings in short rows on login.
+
+## 3.7.0-rc3 (2026-12-23)
+
+### 中文
+
+- 无转速机器休眠仍默认关闭。配置文件新增中英文实验性功能警告。管理员与单人存档房主登录时可查看服务端机械动力优化状态，仅在休眠已启动时收到备份警告。
+- 默认开启锅炉和刷石机的客户端优化。保留已保存的选择，`hideIdle` 仍默认关闭。
+- `/cir liteBoiler` 合并同一刻内相邻蒸汽引擎的重复排气声，分别保留喷气和蒸汽两层音效。
+- `/cir liteCobble` 合并固定钻头和大型轴承钻阵的重复石质敲击声。仅合并与当刻钻头目标匹配的石头、圆石破碎声。
+- 合并后的声音从最近的实际声源播放，音量随数量适度提高。两条指令分别加 `false` 可恢复原有效果。网络协议仍为 `3.7.0`。
+
+### English
+
+- Machine sleep remains off by default. Added a bilingual warning to the configuration and a server-side Create status summary for operators and single-player owners on login. The backup warning appears only when machine sleep is enabled.
+- Boiler and cobblestone generator optimizations now default to on. Saved choices take precedence. `hideIdle` stays off by default.
+- `/cir liteBoiler` combines nearby engine exhaust sounds within each client tick, preserving both hiss and steam.
+- `/cir liteCobble` groups repeated stone hits from fixed drills and large bearing rigs. Stone and cobblestone break sounds only qualify at a matching drill target in the same tick.
+- Each group plays from the closest source with a capped volume boost. Use `false` with either command to restore its original effects. Network protocol remains `3.7.0`.
+
 ## 3.7.0-rc2 (2026-12-23)
 
 ### 中文

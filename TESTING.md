@@ -1,5 +1,24 @@
 # Compatibility regression checks
 
+## 3.7.0 发布前复测
+
+- 在隔离存档中发起 `/cir forceCleanup`，倒计时结束前退出，随即打开另一个有测试掉落物的存档。确认旧倒计时未继续，掉落物保留，MSPT 监控重新采样。
+- 让物流桥进入待机后，分别关闭 `create` 和 `stockBridgeOptimization`。在两轮测试中各改变一次库存，核对正常轮询与取货，随后恢复原配置。
+- 备份后启用实验性休眠和 `/cir hideIdle true`。在机器休眠后缩短视距，再恢复视距并靠近。核对模型、离合器复位和机器转动，检查是否有残留的隐藏部件。登录摘要每行最多两项，名称与 `true` 或 `false` 之间应有一个空格。
+- 用下方的 `MachineSoundRegression` 检查合并后钻头敲击、石块破碎各自保持原音量，锅炉排气仍保留增益上限。实机分别对比单个钻头、轴承钻阵与包壳后的钻阵，保持听音位置不变，切换 `/cir liteCobble true` 和 `/cir liteCobble false`，检查敲击与破碎的相对音量。再单独切换 `/cir liteBoiler` 核对排气声。
+
+## 3.7.0-rc3 机器休眠与登录提示
+
+在隔离测试存档运行 `tools/stockbridge-regression/gameTest/NoticeGameTests.java`，保留默认的铁路优化和物流桥选项。分别测试新建配置和旧版配置中已设置 `extremeOptimizer = true` 的情况，核对两种配置生成的中文与英文实验性功能警告。第二组启动参数添加 `-Dcir.test.sleep=true`。
+
+使用测试玩家直接调用登录监听器，核对 1 级玩家不接收、2 级管理员收到三种语言的对应提示。临时翻转配置后，休眠状态仍应以启动时的值为准。未启动时只标黄，已启动时标绿并单独发送品红色备份警告。两组各通过 36 项 GameTest。单人存档房主的显示仍需在客户端内确认。
+
+## 3.7.0-rc3 客户端音效
+
+- 用 JDK 21 将 `tools/extreme-regression/client/MachineSoundRegression.java` 单独编译到测试目录，类路径使用当前 CIR JAR 和客户端编译依赖。运行 `com.cirserver.createciraddition.client.MachineSoundRegression`，检查缺省值、旧设置、同刻合并、最近声源、音量上限、组数溢出和跨刻清空。
+- 使用 NeoForge 21.1.267、Create 6.0.10、Sodium 0.8.13、Create Better FPS 1.1.5 和 Sound Physics Remastered 1.5.5，在无窗口环境下核对锅炉、网络包、方块破碎和轴承的客户端注入。另用模拟播放接口检查同刻相邻的 36 对锅炉音效保留两层，32 组固定钻头敲击与破碎声各保留一次。以上只统计播放调用。
+- 实机复测时固定视角、音量和资源包，分别切换 `/cir liteBoiler` 和 `/cir liteCobble`。测试单台、成片机器和分离的机器，核对方向与听感。再对照自行挖石头、列车、背罐、暂停和切换维度。下文近距离渲染对照为此前的渲染测试，不代表本次音效优化的帧率收益。
+
 ## 量子环登记与升级
 
 在隔离存档中运行 `QuantumStructureGameTests` 和 `QuantumProtocolGameTests`。后者会重设基地并模拟跨存档登记表，不能在正式服执行。

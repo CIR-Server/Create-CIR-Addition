@@ -79,6 +79,9 @@ public final class StockBridgeRegression {
         check(attr(at,"target").toString().endsWith("erase(Lnet/minecraft/world/item/ItemStack;)Z"),"correct boolean erase target");
         for (String m:List.of("cir$batchPoll","cir$recordPush","cir$afterLoad"))
             check(attr(annotation(method(mx,m),"/Inject;"),"require").equals(1),"required batch hook "+m);
+        var poll=method(mx,"cir$beginPoll");
+        check(calls(poll,mx.name,"cir$stockBridgeOptimizationEnabled","()Z")==1,"idle path honors runtime switch before reading links");
+        check(calls(poll,"com/cirserver/createciraddition/compat/StockBridgeIdle","wake","()V")==1,"disabled poll clears stale idle state");
         var policy=method(mx,"cir$stockBridgeOptimizationEnabled");
         check(Arrays.stream(policy.instructions.toArray()).anyMatch(i->i instanceof FieldInsnNode f&&f.name.equals("isClientSide")),"logical client is excluded");
         check(Arrays.stream(policy.instructions.toArray()).anyMatch(i->i instanceof FieldInsnNode f&&f.name.equals("STOCK_BRIDGE_OPTIMIZATION")),"runtime switch is checked");

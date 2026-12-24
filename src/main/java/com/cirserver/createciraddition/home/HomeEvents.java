@@ -24,6 +24,7 @@ import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.event.RegisterCommandsEvent;
 import net.neoforged.neoforge.event.server.ServerStartedEvent;
+import net.neoforged.neoforge.event.server.ServerStoppedEvent;
 import net.neoforged.neoforge.event.tick.ServerTickEvent;
 
 /**
@@ -49,6 +50,12 @@ public class HomeEvents {
         }
         forceClearTicks = 20 * 20;
         broadcastForceClear(server, 20);
+    }
+
+    // An integrated server can stop during the countdown. Never clean a different save.
+    @SubscribeEvent
+    public static void onServerStopped(ServerStoppedEvent event) {
+        forceClearTicks = -1;
     }
 
     /** 驱动强制清扫倒计时 */

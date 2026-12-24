@@ -76,6 +76,9 @@
         "sleep.TrackDrumsMixin",
         "sleep.DrillFrameMixin",
         "sleep.StoneShardsMixin",
+        "sleep.DrillSoundPacketMixin",
+        "sleep.StoneBreakSoundMixin",
+        "sleep.BoilerSoundMixin",
         "sleep.EngineFrameMixin",
         "sleep.EngineSteamMixin",
         "sleep.BurnerParticlesMixin"
